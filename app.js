@@ -143,6 +143,28 @@
     return '<div class="tile-art ' + tileCls + '">' + sig(shape, "", photo) + "</div>";
   }
 
+  /* Fix3 — the dashed trace shown beside J and Z. The path follows how the
+     index finger actually travels: J hooks down then curves left, Z cuts
+     across, down-left, then across again. `a` is the arrowhead at the end. */
+  var MOVE_HINT = {
+    J: { label: "down, then curves to the left",
+         d: "M16 4.5v8a5.5 5.5 0 0 1-5.5 5.5H6.5",
+         a: "M4.2 18 7 16.4 7 19.6z" },
+    Z: { label: "across, down-left, then across",
+         d: "M5 6.5h12L6 16.5h11.5",
+         a: "M20.3 16.5 17.8 15.1 17.8 17.9z" }
+  };
+
+  function motionHint(key) {
+    var h = MOVE_HINT[key];
+    if (!h) return "";
+    return '<span class="motion" role="img" aria-label="Moves: ' + esc(h.label) + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path class="halo" d="' + h.d + '"/>' +
+      '<path class="tp" d="' + h.d + '"/>' +
+      '<path class="ah" d="' + h.a + '"/></svg></span>';
+  }
+
   /* ======================================================================
      3. TOAST — small confirmation when XP is earned
      ====================================================================== */
@@ -262,20 +284,32 @@
       var firstUnknown = known.length;
       var locked = i > firstUnknown;
       var s = SIGNS[l];
+
+      /* Fix2 — a locked tile is a real disabled control: no pointer, no
+         keyboard focus, a lock badge over the art and a "Locked" caption. */
+      var badge = locked ? '<span class="lockbadge" aria-hidden="true">' + icon("i-lock") + "</span>" : "";
+      var caption = locked ? '<span class="locklbl">Locked</span>' : "";
+
+      /* Fix3 — J and Z are the two letters that travel, so they carry a
+         dashed trace with an arrowhead showing the path the finger draws. */
+      var hint = motionHint(l);
+
       return '<button class="card letter' + (done ? " done" : "") + (locked ? " lock" : "") +
-        '" data-letter="' + l + '" type="button">' +
-        '<div class="tile-art ' + tiles[i % 6] + '">' + sig(s.shape, "", l) + "</div>" +
-        "<b>" + l + "</b></button>";
+        '" data-letter="' + l + '" type="button"' +
+        (locked ? ' disabled aria-disabled="true"' : "") +
+        ' aria-label="Letter ' + l + (locked ? ", locked" : done ? ", learned" : ", not started") + '">' +
+        '<div class="tile-art ' + tiles[i % 6] + '">' + sig(s.shape, "", l) + badge + hint + "</div>" +
+        "<b>" + l + "</b>" + caption + "</button>";
     }).join("");
 
     $("#alphaCount").textContent = known.length + " of 26 learned";
 
     host.onclick = function (e) {
       var b = e.target.closest("[data-letter]");
-      if (!b) return;
+      if (!b || b.disabled) return;
       var l = b.getAttribute("data-letter");
       if (state.letters.indexOf(l) >= 0) { openSign(l); return; }
-      toast(l + " is locked — finish the letters before it first");
+      toast(l + " is next — finish the letters before it first");
     };
   }
 
@@ -287,13 +321,18 @@
       : { label: w.label, shape: w.shape, how: w.how, tip: w.tip, kind: "Vocabulary" };
 
     var host = $("#sheet");
+    var art = tile(body.shape, "t1", s ? key : "")
+      .replace('class="tile-art t1"', 'class="tile-art t1" style="max-width:190px;margin:0 auto 18px"');
+    if (s && MOVE_HINT[key]) {
+      art = art.replace("</div>", motionHint(key) + "</div>");
+    }
     host.innerHTML =
       '<div class="card" style="max-width:460px;margin:0 auto">' +
         '<div class="row" style="justify-content:space-between;margin-bottom:14px">' +
           '<span class="pill">' + body.kind + "</span>" +
           '<button class="iconbtn" data-close aria-label="Close">' + icon("i-x") + "</button>" +
         "</div>" +
-        tile(body.shape, "t1", s ? key : "").replace('class="tile-art t1"', 'class="tile-art t1" style="max-width:190px;margin:0 auto 18px"') +
+        art +
         '<h2 style="text-align:center;font-size:28px;margin-bottom:6px">' + esc(body.label) + "</h2>" +
         '<p style="text-align:center;color:var(--muted);margin-bottom:18px">' + esc(body.how) + "</p>" +
         '<div class="row" style="background:var(--soft);padding:14px;border-radius:16px;align-items:flex-start">' +
@@ -387,15 +426,39 @@
       }).join("");
       $("#stepLabel").textContent = "Step " + (step + 1) + " of 6";
       $("#stepPill").textContent = STEPS[Math.min(step, 2)];
+      segs.setAttribute("aria-label", "Lesson progress: step " + (step + 1) + " of 6");
     }
 
     /* How-to steps, written from the sign's real description */
-    var primary = WORDS[L.vocab[Math.min(step, L.vocab.length - 1)]];
+    var pkey = L.vocab[Math.min(step, L.vocab.length - 1)];
+    var primary = WORDS[pkey];
     $("#howToTitle").textContent = "How to sign " + primary.label.toUpperCase();
     $("#stepsList").innerHTML = splitHow(primary.how).map(function (s) {
       return "<li><div><b>" + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></div></li>";
     }).join("");
     $("#lessonTip").textContent = primary.tip;
+
+    /* Added: Handshape / Location / Movement breakdown for the sign on screen */
+    renderHLM(pkey);
+  }
+
+  /* The three parameters every sign is built from, written as readable rows.
+     Vocabulary comes from HLM in data.js; a letter falls back to the FEAT
+     table so the card still has something true to say. */
+  function renderHLM(key) {
+    var body = $("#hlmBody"), kindEl = $("#hlmKind");
+    if (!body) return;
+    var rows = hlmRows(key);
+    if (!rows) { body.innerHTML = ""; return; }
+
+    var icons = ["i-shape", "i-pin", "i-move"];
+    kindEl.textContent = SIGNS[key] ? "Fingerspelling" : "Vocabulary";
+
+    body.innerHTML = rows.map(function (r, i) {
+      return '<div class="row-it"><span class="k">' + r[0] + "</span>" +
+        icon(icons[i], "stroke:var(--accent);width:17px;height:17px;flex:none;margin-top:2px") +
+        '<span class="v">' + esc(r[1]) + "</span></div>";
+    }).join("");
   }
 
   /* Turn one sentence of description into three numbered steps */
@@ -406,6 +469,84 @@
       var titles = ["Start in position", "Add the movement", "Finish cleanly"];
       return [titles[i], p.charAt(0).toUpperCase() + p.slice(1) + "."];
     });
+  }
+
+  /* ======================================================================
+     6b. HLM — Handshape / Location / Movement
+          Used by the lesson breakdown card and the Practice mistake panel
+     ====================================================================== */
+
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function trimDot(s) { return String(s).replace(/\s*\.$/, ""); }
+
+  var SHAPE_DIR = {
+    fist:   "with the fingers curled in",
+    curled: "with the fingers curled down",
+    up:     "pointing straight up",
+    side:   "pointing sideways",
+    down:   "pointing downward",
+    curved: "curved into an open C",
+    circle: "with the fingertips meeting in a circle",
+    hooked: "with the index hooked into a curve",
+    out:    "with the thumb and pinky extended"
+  };
+
+  /* Three readable rows for any key the app knows about. */
+  function hlmRows(key) {
+    if (HLM[key]) {
+      var h = HLM[key];
+      return [["Handshape", h.hs], ["Location", h.loc], ["Movement", h.mv]];
+    }
+    return letterRows(key);
+  }
+
+  /* Fingerspelling: the location never changes, so letters differ only by
+     handshape and movement — which is exactly the lesson worth spelling out. */
+  function letterRows(L) {
+    var f = FEAT[L];
+    if (!f) return null;
+
+    var hs = cap(COUNT_WORDS[f.n]) + " extended, " + SHAPE_DIR[f.dir] + ". " + cap(f.thumb) + ".";
+    if (f.spread) hs += " " + cap(SPREAD_WORDS[f.spread]) + ".";
+    if (f.cross) hs += " The two fingers cross over each other.";
+
+    var mv = f.move
+      ? "The hand draws a path: " + f.move + "."
+      : "Holds still — the hand stays in place while the fingers form the shape.";
+
+    return [
+      ["Handshape", hs],
+      ["Location", "Neutral space in front of your shoulder. Every letter is made in the same spot, so letters differ by handshape only."],
+      ["Movement", mv]
+    ];
+  }
+
+  /* Plain-language comparison of the sign you picked against the right one. */
+  function explainDiff(pick, right) {
+    var pickLetter = !!SIGNS[pick], rightLetter = !!SIGNS[right];
+
+    /* One is fingerspelling, the other a whole sign — a different category. */
+    if (pickLetter !== rightLetter) {
+      return [pickLetter
+        ? optionText(pick) + " is a fingerspelled letter: one handshape held still in neutral space. " +
+          optionText(right) + " is a whole sign, with a location on the body and a movement of its own."
+        : optionText(pick) + " is a whole sign, with a location on the body and a movement of its own. " +
+          optionText(right) + " is a fingerspelled letter: one handshape held still in neutral space."];
+    }
+
+    var A = hlmRows(pick), B = hlmRows(right);
+    if (!A || !B) return null;
+
+    var out = [];
+    for (var i = 0; i < A.length; i++) {
+      if (trimDot(A[i][1]) !== trimDot(B[i][1])) {
+        out.push(A[i][0] + " — yours: " + trimDot(A[i][1]) + ". Correct: " + trimDot(B[i][1]) + ".");
+      }
+    }
+    if (!out.length) {
+      out.push("These two share the same handshape, location and movement. Look again at which handshape the question is really showing.");
+    }
+    return out;
   }
 
   /* --- Progress --- */
@@ -427,6 +568,8 @@
 
     var chart = $("#chart");
     if (chart) {
+      chart.setAttribute("aria-label", "Weekly activity in minutes: " +
+        labels.map(function (lb, i) { return lb + " " + mins[i]; }).join(", "));
       chart.innerHTML =
         '<div class="gl" style="top:12px"></div>' +
         '<div class="gl" style="top:calc(12px + (100% - 12px - 28px)/3)"></div>' +
@@ -443,6 +586,7 @@
     var lvl = levelFor(state.xp), into = state.xp % 400, pct = Math.round(into / 400 * 100);
     $("#lvlRing").style.setProperty("--p", pct);
     $("#lvlRing").querySelector("b").textContent = pct + "%";
+    $("#lvlRing").setAttribute("aria-label", pct + " percent of the way to level " + (lvl + 1));
     $("#lvlFrom").textContent = "Level " + lvl;
     $("#lvlTo").textContent = "Level " + (lvl + 1) + " · " + levelName(lvl + 1);
     $("#lvlSub").textContent = levelName(lvl) + " · " + fmt(state.xp) + " of " + fmt((lvl) * 400 + 400) + " XP";
@@ -605,6 +749,9 @@
     var q = quiz.questions[quiz.i];
     var pct = Math.round(quiz.i / quiz.questions.length * 100);
     $("#quizProgress").style.width = pct + "%";
+    var pbar = $("#quizProgress").parentNode;
+    pbar.setAttribute("aria-valuenow", pct);
+    pbar.setAttribute("aria-valuetext", quiz.i + " of " + quiz.questions.length + " answered");
     $("#quizEyebrow").textContent = "Question " + (quiz.i + 1) + " of " + quiz.questions.length;
     $("#hearts").innerHTML = heartRow(quiz.hearts);
 
@@ -613,7 +760,7 @@
 
     var promptArt = q.showSign
       ? tile(shapeOf(q.answerKey), "t1", q.kind === "letter" ? q.answerKey : "")
-      : '<div class="tile-art t2" style="display:grid;place-items:center"><b style="font-family:var(--font-d);font-size:44px;color:#fff">' +
+      : '<div class="tile-art t2" style="display:grid;place-items:center"><b style="font-family:var(--font-d);font-size:44px;color:var(--ink)">' +
         esc(labelOf(q.answerKey)) + "</b></div>";
 
     host.innerHTML =
@@ -658,6 +805,32 @@
     return out;
   }
 
+  /* Added: side-by-side mistake panel — your pick next to the right sign,
+     with the handshape / location / movement difference spelled out. */
+  function mcell(key, tag, cls) {
+    var isLetter = !!SIGNS[key];
+    var shape = isLetter ? SIGNS[key].shape : WORDS[key].shape;
+    var label = isLetter ? key : WORDS[key].label;
+    return '<div class="mcell ' + cls + '">' +
+      tile(shape, "t1", isLetter ? key : "") +
+      '<span class="tagl">' + tag + "</span>" +
+      "<b>" + esc(label) + "</b></div>";
+  }
+
+  function mistakePanel(q, chosen) {
+    var pick = q.options[chosen].key;
+    var right = q.options[q.answerIndex].key;
+    var why = explainDiff(pick, right) || [];
+
+    return '<div class="mistake" role="group" aria-label="What you picked and what the correct sign is">' +
+      mcell(pick, "You picked", "you") +
+      mcell(right, "Correct", "right") +
+      '<div class="mwhy"><div class="hd">' +
+        icon("i-x", "width:14px;height:14px") + "What differs</div>" +
+        why.map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("") +
+      "</div></div>";
+  }
+
   function answer(chosen) {
     var q = quiz.questions[quiz.i];
     var host = $("#quizArea");
@@ -682,6 +855,7 @@
       : "Not quite — that was " + optionLabel(q, q.answerIndex) + ". " + describe(q.answerKey) + ".";
 
     $("#feedback").innerHTML =
+      (right ? "" : mistakePanel(q, chosen)) +
       '<div class="feedback" style="' + (right ? "" : "background:var(--badbg);color:var(--bad)") + '">' +
       icon(right ? "i-check" : "i-x") + "<div>" + esc(good) + "</div>" +
       '<button class="btn sm" id="nextQ" type="button" style="margin-left:auto;background:' +
@@ -754,6 +928,9 @@
       "</article>";
 
     $("#quizProgress").style.width = "100%";
+    var pb = $("#quizProgress").parentNode;
+    pb.setAttribute("aria-valuenow", 100);
+    pb.setAttribute("aria-valuetext", quiz.correct + " of " + total + " correct");
     $("#againBtn").onclick = function () { startQuiz("practice"); };
     quiz = null;
   }
@@ -977,6 +1154,27 @@
       var id = state.currentLesson || "u2l3";
       state.lessonStep[id] = Math.max(0, (state.lessonStep[id] || 0) - 1);
       save(); renderLesson();
+    };
+
+    /* Added: Slow motion + Mirror on the lesson player (visual controls only) */
+    var slowTog = $("#slowTog");
+    if (slowTog) slowTog.onclick = function () {
+      var on = slowTog.getAttribute("aria-pressed") !== "true";
+      slowTog.setAttribute("aria-pressed", on ? "true" : "false");
+      var sp = $(".ctrl .speed");
+      if (sp) sp.textContent = on ? "0.5x" : "0.75x";
+      var pl = $(".player");
+      if (pl) pl.classList.toggle("slow", on);
+      toast(on ? "Slow motion on · 0.5x" : "Slow motion off · 0.75x");
+    };
+
+    var mirrorTog = $("#mirrorTog");
+    if (mirrorTog) mirrorTog.onclick = function () {
+      var on = mirrorTog.getAttribute("aria-pressed") !== "true";
+      mirrorTog.setAttribute("aria-pressed", on ? "true" : "false");
+      var pl = $(".player");
+      if (pl) pl.classList.toggle("mirrored", on);
+      toast(on ? "Mirrored — copy it as if facing a mirror" : "Mirror off");
     };
 
     window.addEventListener("hashchange", route);

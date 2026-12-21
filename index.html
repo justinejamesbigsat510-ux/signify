@@ -1,14 +1,20 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Signify</title>
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Signify — learn American Sign Language. Fingerspelling A–Z with real handshape photos, vocabulary lessons, flashcards, practice quizzes and a weekly progress tracker."><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Signify</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235145E5'/%3E%3Cpath d='M42 24c-2.5-3-6-4.5-10-4.5-5 0-8.5 2.5-8.5 6.5 0 4 3 5.5 9 7 6.5 1.6 9.5 3.5 9.5 8 0 4.6-4 7.5-10 7.5-4.6 0-8.5-1.7-11-5' fill='none' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"></head><body>
 <meta name="claude:search" content="Signify is a visual design for an American Sign Language learning app. It has six screens: home dashboard, learn, lesson, practice, progress and profile, with a sidebar on desktop and bottom navigation on phones. Light and dark themes. Similar to Duolingo or a language-learning dashboard.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
 <style>
 /* Layout: fixed glass sidebar (rail on tablet, bottom bar on phone) + single scrolling stage of soft cards on a lavender-washed ground. */
 :root{
-  --bg:#F8F9FC; --surface:#FFFFFF; --surface2:#F1F2F9; --ink:#171A2B; --muted:#858BA0;
+  --bg:#F8F9FC; --surface:#FFFFFF; --surface2:#F1F2F9; --ink:#171A2B;
+  /* #858BA0 measured3.39:1 on white — below WCAG AA for the 12–13px text that
+     uses it. #63698A keeps the slate hue but clears AA on white (5.4:1),
+     on --bg (5.1:1) and on --surface2 (4.8:1). Dark mode already passes. */
+  --muted:#63698A;
   --line:#E6E8F2; --accent:#5145E5; --on-accent:#FFFFFF; --lav:#A99BFF; --soft:#EEEDFE;
-  --good:#12805C; --goodbg:#E4F6EE; --bad:#C2374B; --badbg:#FCE9EC; --warn:#B7791F; --warnbg:#FDF3DC;
+  /* --good was 4.39:1 on --goodbg and --warn 3.30:1 on --warnbg — both short of
+     AA for the pill/feedback text that uses them. Deepened one step each; same
+     hue family, now 5.2:1 and 4.7:1 on their own tints (5.8:1 and 5.2:1 on white). */
+  --good:#0F7354; --goodbg:#E4F6EE; --bad:#C2374B; --badbg:#FCE9EC; --warn:#94620F; --warnbg:#FDF3DC;
   --glass:rgba(255,255,255,.72); --glass-line:rgba(255,255,255,.9);
   --shadow:0 1px 2px rgba(23,26,43,.04),0 8px 24px -8px rgba(81,69,229,.14);
   --shadow-lg:0 2px 4px rgba(23,26,43,.05),0 24px 48px -16px rgba(81,69,229,.28);
@@ -16,16 +22,16 @@
   --font-d:'Sora','Manrope',system-ui,sans-serif; --font-b:'Manrope',system-ui,-apple-system,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0E101E; --surface:#171A2E; --surface2:#1F2338; --ink:#F2F3FA; --muted:#8F95AE;
-  --line:#272B44; --accent:#8076FF; --on-accent:#0E101E; --lav:#A99BFF; --soft:#25244A;
+  --bg:#0E101E; --surface:#171A2E; --surface2:#1F2338; --ink:#F2F3FA; --muted:#9AA1B9;
+  --line:#272B44; --accent:#8076FF; --on-accent:#0E101E; --lav:#A99BFF; --soft:#1B1A38;
   --good:#4FD1A0; --goodbg:#143429; --bad:#FF7D90; --badbg:#3A1A24; --warn:#F2C060; --warnbg:#3A2E14;
   --glass:rgba(23,26,46,.7); --glass-line:rgba(255,255,255,.07);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px -8px rgba(0,0,0,.5);
   --shadow-lg:0 2px 4px rgba(0,0,0,.3),0 24px 48px -16px rgba(0,0,0,.6);
   --hand:#F2F3FA; --handline:#8076FF; --stage:#0A0B16; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0E101E; --surface:#171A2E; --surface2:#1F2338; --ink:#F2F3FA; --muted:#8F95AE;
-  --line:#272B44; --accent:#8076FF; --on-accent:#0E101E; --lav:#A99BFF; --soft:#25244A;
+  --bg:#0E101E; --surface:#171A2E; --surface2:#1F2338; --ink:#F2F3FA; --muted:#9AA1B9;
+  --line:#272B44; --accent:#8076FF; --on-accent:#0E101E; --lav:#A99BFF; --soft:#1B1A38;
   --good:#4FD1A0; --goodbg:#143429; --bad:#FF7D90; --badbg:#3A1A24; --warn:#F2C060; --warnbg:#3A2E14;
   --glass:rgba(23,26,46,.7); --glass-line:rgba(255,255,255,.07);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px -8px rgba(0,0,0,.5);
@@ -41,7 +47,12 @@ h1,h2,h3,h4{font-family:var(--font-d);margin:0;letter-spacing:-.02em;line-height
 p{margin:0}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:10px}
+/* Fix5 — one clearly visible focus ring everywhere, plus a light ring for the
+   few controls that sit on dark or coloured surfaces where indigo disappears. */
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:10px}
+.hero :focus-visible,.side-card :focus-visible,.face.front :focus-visible,
+.player :focus-visible,.ctrl :focus-visible,.phead .cover :focus-visible{outline-color:#fff;box-shadow:0 0 0 6px rgba(23,26,43,.55)}
+.choice:focus-visible,.mt:focus-visible,.letter:focus-visible{outline-offset:2px}
 svg{display:block}
 .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .num{font-variant-numeric:tabular-nums}
@@ -67,7 +78,6 @@ svg{display:block}
 .view{display:none}
 .view.on{display:block;animation:in .35s ease both}
 @keyframes in{from{opacity:.001;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.view.on{animation:none}*{transition:none!important}}
 
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
 .top h1{font-size:30px}
@@ -109,17 +119,17 @@ svg{display:block}
 .sig .fl{stroke:var(--hand);fill:none;stroke-linecap:round}
 .sig .pf{fill:var(--hand)}
 .sig .po{fill:var(--handline);stroke:var(--handline);stroke-linejoin:round}
-.tile-art{aspect-ratio:1;border-radius:18px;display:grid;place-items:center;overflow:hidden;position:relative}
-.tile-art .sig{width:80%;height:80%}
+/* Fix4 — every tile now looks like a photo slot: same white background and
+   same hairline border, whether it holds a photograph or a drawn hand. The
+   drawn hand switches to the light-mode ink so it reads on white in dark mode
+   too, exactly as a photograph would. t1–t6 no longer paint gradients. */
+.tile-art{aspect-ratio:1;border-radius:18px;display:grid;place-items:center;overflow:hidden;position:relative;
+  background:#fff;border:1px solid var(--line)}
+.tile-art .sig{width:80%;height:80%;--hand:#171A2B;--handline:#5145E5}
 .tile-art.ph{background:#fff}
 .tile-art.ph img.photo{width:100%;height:100%;object-fit:contain}
 .face.front img.photo{width:62%;height:62%;object-fit:contain;background:#fff;border-radius:16px;padding:6px}
-.t1{background:linear-gradient(150deg,#5145E5,#8F83FF)}
-.t2{background:linear-gradient(150deg,#2B2F52,#5145E5)}
-.t3{background:linear-gradient(150deg,#8F83FF,#C8BFFF)}
-.t4{background:linear-gradient(150deg,#3A33B8,#A99BFF)}
-.t5{background:linear-gradient(150deg,#171A2B,#4B42D6)}
-.t6{background:linear-gradient(150deg,#6C5FF0,#D6CFFF)}
+.t1,.t2,.t3,.t4,.t5,.t6{background:#fff}
 
 /* ---------- home ---------- */
 .hero{position:relative;overflow:hidden;border-radius:28px;padding:30px;color:#fff;min-height:290px;
@@ -163,7 +173,27 @@ svg{display:block}
 .letter .tile-art{border-radius:14px;margin-bottom:8px}
 .letter b{font-family:var(--font-d);font-size:17px}
 .letter.done b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-left:6px;vertical-align:middle}
-.letter.lock{opacity:.55}
+/* Fix2 — locked letters read as locked: desaturated tile, lock badge, a short
+   label, and no pointer/keyboard interaction at all. */
+.letter.lock{opacity:1;cursor:default;pointer-events:none;border-style:dashed}
+.letter.lock .tile-art{filter:grayscale(1);opacity:.42}
+.letter.lock .tile-art::after{content:"";position:absolute;inset:0;background:var(--surface);opacity:.35}
+.letter.lock b{color:var(--muted)}
+.letter .lockbadge{position:absolute;right:5px;top:5px;z-index:2;width:22px;height:22px;border-radius:8px;
+  background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 2px 6px rgba(23,26,43,.3)}
+.letter .lockbadge .ic{width:13px;height:13px;stroke-width:2.2}
+.letter .locklbl{display:block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);margin-top:3px}
+/* Fix3 — a dashed trace with an arrowhead marks the two letters that move. */
+.tile-art .motion{position:absolute;right:5px;bottom:5px;z-index:2;width:26px;height:26px;border-radius:9px;
+  background:rgba(255,255,255,.94);border:1px solid var(--line);display:grid;place-items:center;
+  box-shadow:0 2px 6px rgba(23,26,43,.14)}
+.tile-art .motion svg{width:17px;height:17px;overflow:visible}
+.tile-art .motion .halo{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.tile-art .motion .tp{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:3.6 3}
+.tile-art .motion .ah{fill:var(--accent);stroke:#fff;stroke-width:1.4;stroke-linejoin:round}
+.tile-art .motion.mv-lbl{width:auto;padding:0 7px;height:22px;gap:4px;font-size:10px;font-weight:800;
+  text-transform:uppercase;letter-spacing:.05em;color:var(--accent);right:auto;left:5px;bottom:5px}
 .level{display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
 .level .num-badge{position:absolute;right:16px;top:6px;font-family:var(--font-d);font-size:72px;font-weight:700;color:var(--soft);line-height:1}
 .level h3{font-size:18px;position:relative}
@@ -171,8 +201,8 @@ svg{display:block}
 .thumb{padding:12px;display:flex;flex-direction:column;gap:12px}
 .thumb .tile-art{aspect-ratio:16/10;border-radius:16px}
 .thumb .tile-art .sig{width:62%;height:86%}
-.thumb .play{position:absolute;left:12px;bottom:12px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center}
-.thumb .dur{position:absolute;right:10px;bottom:12px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.3);padding:2px 8px;border-radius:99px}
+.thumb .play{position:absolute;left:12px;bottom:12px;width:34px;height:34px;border-radius:50%;background:rgba(23,26,43,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center}
+.thumb .dur{position:absolute;right:10px;bottom:12px;font-size:12px;font-weight:700;color:#fff;background:rgba(23,26,43,.78);padding:2px 8px;border-radius:99px}
 .thumb b{font-family:var(--font-d);font-size:15px}
 .thumb .meta{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
 
@@ -181,16 +211,36 @@ svg{display:block}
 .player .big{height:86%;aspect-ratio:1;transform:translateX(-4%)}
 .player .cap{position:absolute;left:20px;top:20px;padding:8px 14px;border-radius:99px;color:#fff;font-weight:700;font-size:13px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .player .pbtn{position:absolute;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:grid;place-items:center;color:#fff;right:16%;top:44%}
-.ctrl{position:absolute;left:16px;right:16px;bottom:16px;border-radius:20px;padding:12px 16px;display:flex;align-items:center;gap:14px;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);font-size:13px;font-weight:700}
-.ctrl .bar{flex:1;background:rgba(255,255,255,.2)}
+.ctrl{position:absolute;left:16px;right:16px;bottom:16px;border-radius:20px;padding:12px 16px;display:flex;align-items:center;gap:10px;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);font-size:13px;font-weight:700}
+.ctrl .bar{flex:1;min-width:72px;background:rgba(255,255,255,.2)}
 .ctrl .ic{width:20px;height:20px}
 .speed{padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.16)}
+/* Added: Slow motion + Mirror controls on the player */
+.tgl{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;flex:none;cursor:pointer;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);color:#fff;
+  font-size:12px;font-weight:700;line-height:1;font-family:var(--font-b);transition:background .15s,color .15s}
+.tgl:hover{background:rgba(255,255,255,.26)}
+.tgl .ic{width:15px;height:15px}
+.tgl[aria-pressed="true"]{background:#fff;color:#3B30C8;border-color:#fff}
+.tgl[aria-pressed="true"] .ic{stroke:#3B30C8}
+.player.mirrored .big{transform:translateX(-4%) scaleX(-1)}
+.player .big{transition:transform .25s}
+/* Added: Handshape / Location / Movement breakdown */
+.hlm{display:flex;flex-direction:column;gap:0;margin-top:14px;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.hlm .row-it{display:flex;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);align-items:flex-start}
+.hlm .row-it:last-child{border-bottom:0}
+.hlm .k{flex:none;width:76px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);padding-top:2px}
+.hlm .v{font-size:14px;line-height:1.45;color:var(--ink);flex:1;min-width:0}
+.hlm-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .steps{counter-reset:s;display:flex;flex-direction:column;gap:14px;margin:14px 0 0;padding:0;list-style:none}
 .steps li{counter-increment:s;display:flex;gap:14px}
 .steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:10px;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-family:var(--font-d);font-weight:700;font-size:14px}
 .steps b{display:block}
 .steps span{color:var(--muted);font-size:14px}
-.vocab{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
+.vocab{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.vocab::-webkit-scrollbar{height:8px}
+.vocab::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.vocab::-webkit-scrollbar-track{background:transparent}
 .vcard{flex:0 0 150px;scroll-snap-align:start;padding:10px;border-radius:20px;text-align:left}
 .vcard .tile-art{border-radius:14px;margin-bottom:10px}
 .vcard b{display:block;font-family:var(--font-d)}
@@ -238,6 +288,24 @@ svg{display:block}
 .mt.sel{border-color:var(--accent);background:var(--soft)}
 .mt.txt{justify-content:center;min-height:64px}
 .feedback{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;background:var(--goodbg);color:var(--good);font-weight:700;margin-top:18px}
+/* Added: mistake panel — your pick beside the correct sign, and what differs */
+.mistake{margin-top:18px;padding:18px;border-radius:20px;background:var(--badbg);border:1px solid var(--bad);
+  display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:16px;align-items:start}
+.mistake.ok{background:var(--goodbg);border-color:var(--good)}
+.mcell{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;width:104px}
+.mcell .tile-art{width:104px;border-radius:14px}
+.mcell .tagl{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mcell b{font-family:var(--font-d);font-size:19px;line-height:1}
+.mcell.you{opacity:.9}
+.mcell.you .tile-art{border:2px dashed var(--bad)}
+.mcell.right .tile-art{border:2px solid var(--good)}
+.mcell.right .tagl{color:var(--good)}
+.mwhy{min-width:0;padding-top:2px}
+.mwhy .hd{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--bad);margin-bottom:7px}
+.mistake.ok .mwhy .hd{color:var(--good)}
+.mwhy p{font-size:14px;line-height:1.55;font-weight:600;color:var(--ink)}
+.mwhy p + p{margin-top:7px;color:var(--muted);font-weight:500}
 
 /* ---------- progress ---------- */
 .kpi{display:flex;flex-direction:column;gap:6px}
@@ -300,9 +368,13 @@ svg{display:block}
 #sheet[hidden]{display:none}
 #sheet .card{animation:pop .28s cubic-bezier(.2,.9,.3,1.2) both;max-height:86vh;overflow:auto}
 @keyframes pop{from{opacity:.001;transform:scale(.94) translateY(10px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#sheet,#sheet .card{animation:none}}
 
 /* tablet: icon rail */
+@media (max-width:1400px){
+  /* The player bar gains Slow motion + Mirror, so the two secondary icons
+     step aside whenever the bar would otherwise be squeezed under ~130px. */
+  .ctrl .hide-m{display:none}
+}
 @media (max-width:1100px){
   .side{width:88px;align-items:center;padding-inline:12px}
   .brand span,.nav a span,.nav .lbl-sec,.side-card{display:none}
@@ -348,6 +420,28 @@ svg{display:block}
   .match{grid-template-columns:1fr 1fr}
   .phead .body{padding:0 18px 20px}
   .cont .tile-art{width:72px}
+  /* Added components at phone width */
+  .tgl .lbl{display:none}
+  .tgl{padding:6px 9px}
+  .mistake{grid-template-columns:auto auto;gap:12px;padding:14px}
+  .mwhy{grid-column:1/-1}
+  .mcell,.mcell .tile-art{width:86px}
+  .hlm .row-it{padding:11px 13px;gap:9px}
+  .hlm .k{width:64px;font-size:10px}
+}
+
+/* ---------- Fix5: reduced motion, applied once for the whole app ---------- */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{
+    animation-duration:.001ms!important;animation-delay:0!important;
+    animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0!important;
+    scroll-behavior:auto!important}
+  .view.on{animation:none}
+  #sheet,#sheet .card{animation:none}
+  .flash .in{transition:none}
+  .btn:hover,.cat:hover,.tog::after{transform:none}
+  .tog.on::after{transform:translateX(18px)} /* state, not motion */
 }
 </style>
 
@@ -374,19 +468,25 @@ svg{display:block}
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
     <symbol id="i-rep" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-slow" viewBox="0 0 24 24"><path d="M4 17a8.5 8.5 0 0 1 16 0"/><path d="M12 17l4.2-5.2"/></symbol>
+    <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M9 7.5 3.5 12 9 16.5z" fill="currentColor"/><path d="M15 7.5 20.5 12 15 16.5z" fill="currentColor"/></symbol>
+    <symbol id="i-shape" viewBox="0 0 24 24"><path d="M8.5 20v-7.5a1.5 1.5 0 0 1 3 0V13M11.5 12V5.5a1.5 1.5 0 0 1 3 0V12M14.5 9a1.5 1.5 0 0 1 3 0v6a5 5 0 0 1-5 5h-.5a4 4 0 0 1-2.8-1.2L6 16.6a1.5 1.5 0 0 1 2.2-2z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M4 12h13"/><path d="m13 7.5 4.5 4.5L13 16.5"/><path d="M20 5v14"/></symbol>
   </defs>
 </svg>
 
 <aside class="side" aria-label="Main">
-  <a class="brand" href="#home"><b class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-8.5a1.5 1.5 0 0 1 3 0V14M11 10.5V6a1.5 1.5 0 0 1 3 0v6M14 8a1.5 1.5 0 0 1 3 0v7a5 5 0 0 1-5 5h-1a4 4 0 0 1-3-1.4L5.5 15.5a1.5 1.5 0 0 1 2.3-1.9"/></svg></b><span>Signify</span></a>
+  <a class="brand" href="#home" aria-label="Signify — go to Home"><b class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-8.5a1.5 1.5 0 0 1 3 0V14M11 10.5V6a1.5 1.5 0 0 1 3 0v6M14 8a1.5 1.5 0 0 1 3 0v7a5 5 0 0 1-5 5h-1a4 4 0 0 1-3-1.4L5.5 15.5a1.5 1.5 0 0 1 2.3-1.9"/></svg></b><span>Signify</span></a>
   <nav class="nav">
-    <a href="#home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></a>
-    <a href="#learn"><svg class="ic"><use href="#i-learn"/></svg><span>Learn</span></a>
-    <a href="#practice"><svg class="ic"><use href="#i-practice"/></svg><span>Practice</span></a>
-    <a href="#progress"><svg class="ic"><use href="#i-progress"/></svg><span>Progress</span></a>
-    <a href="#profile"><svg class="ic"><use href="#i-profile"/></svg><span>Profile</span></a>
+    <a href="#home" aria-label="Home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></a>
+    <a href="#learn" aria-label="Learn"><svg class="ic"><use href="#i-learn"/></svg><span>Learn</span></a>
+    <a href="#practice" aria-label="Practice"><svg class="ic"><use href="#i-practice"/></svg><span>Practice</span></a>
+    <a href="#progress" aria-label="Progress"><svg class="ic"><use href="#i-progress"/></svg><span>Progress</span></a>
+    <a href="#profile" aria-label="Profile"><svg class="ic"><use href="#i-profile"/></svg><span>Profile</span></a>
     <div class="lbl-sec">In progress</div>
-    <a href="#lesson"><svg class="ic"><use href="#i-lesson"/></svg><span>Greetings, part 3</span></a>
+    <a href="#lesson" aria-label="Continue lesson: Greetings, part 3"><svg class="ic"><use href="#i-lesson"/></svg><span>Greetings, part 3</span></a>
   </nav>
   <div class="side-card"><b>Signify Plus</b><p>Slow-motion playback and a signing partner for every lesson.</p><button class="btn sm">See what's included</button></div>
 </aside>
@@ -423,14 +523,14 @@ svg{display:block}
           <div class="em" style="background:#FFF0E0"><svg class="ic" style="stroke:#F08A24;width:28px;height:28px"><use href="#i-flame"/></svg></div>
           <div><b class="num">14 day streak</b><span id="streakCopy">Your longest yet. Sign today to make it 15.</span></div>
         </div>
-        <div class="week" id="weekStrip">
+        <div class="week" id="weekStrip" role="img" aria-label="Last seven days of practice"></div>
       </article>
       <article class="card">
         <div class="row" style="justify-content:space-between">
           <div class="stat"><div class="em" style="background:var(--soft)"><svg class="ic" style="stroke:var(--accent);width:28px;height:28px"><use href="#i-bolt"/></svg></div>
           <div id="homeXp"><b class="num">2,480 XP</b><span>Level 7 · Fluent Fingers</span></div></div>
         </div>
-        <div class="bar" style="margin-top:16px"><i id="homeXpBar" style="width:68%"></i></div>
+        <div class="bar" role="progressbar" aria-label="Progress to level 8" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68" aria-valuetext="68 percent" style="margin-top:16px"><i id="homeXpBar" style="width:68%"></i></div>
         <p class="eyebrow num" id="homeXpTo" style="margin-top:8px">320 XP to level 8</p>
       </article>
     </div>
@@ -441,12 +541,12 @@ svg{display:block}
     <a class="card cont" href="#lesson">
       <div class="tile-art t1"><svg class="sig" data-s="HELLO"></svg></div>
       <div style="flex:1;min-width:0"><span class="pill">Beginner · Unit 2</span><h3 style="margin:8px 0 4px;font-size:18px">Greetings and Manners</h3><p class="eyebrow">Lesson 3 of 5 · Hello, goodbye, please</p></div>
-      <div class="ring" id="contRing" style="--p:62"><span class="num">62%</span></div>
+      <div class="ring" id="contRing" role="img" aria-label="Greetings and Manners course, 62 percent complete" style="--p:62"><span class="num">62%</span></div>
     </a>
     <a class="card cont" href="#learn">
       <div class="tile-art t5"><svg class="sig" data-s="L"></svg></div>
       <div style="flex:1;min-width:0"><span class="pill good">Review due</span><h3 style="margin:8px 0 4px;font-size:18px">Fingerspelling A–Z</h3><p class="eyebrow">8 letters to refresh</p></div>
-      <div class="ring" style="--p:88"><span class="num">88%</span></div>
+      <div class="ring" role="img" aria-label="Fingerspelling A to Z review, 88 percent complete" style="--p:88"><span class="num">88%</span></div>
     </a>
   </div>
 
@@ -508,11 +608,17 @@ svg{display:block}
         <div class="ctrl glass" style="background:rgba(255,255,255,.1)">
           <svg class="ic"><use href="#i-play"/></svg>
           <span class="num">2:34</span>
-          <div class="bar"><i style="width:36%"></i></div>
+          <div class="bar" role="progressbar" aria-label="Playback position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-valuetext="2 minutes 34 seconds of 7 minutes 5 seconds"><i style="width:36%"></i></div>
           <span class="num hide-s">7:05</span>
           <span class="speed">0.75x</span>
-          <svg class="ic hide-s"><use href="#i-rep"/></svg>
-          <svg class="ic hide-s"><use href="#i-vol"/></svg>
+          <svg class="ic hide-m"><use href="#i-rep"/></svg>
+          <svg class="ic hide-m"><use href="#i-vol"/></svg>
+          <button class="tgl" id="slowTog" type="button" aria-pressed="false" aria-label="Slow motion">
+            <svg class="ic" aria-hidden="true"><use href="#i-slow"/></svg><span class="lbl">Slow motion</span>
+          </button>
+          <button class="tgl" id="mirrorTog" type="button" aria-pressed="false" aria-label="Mirror the video">
+            <svg class="ic" aria-hidden="true"><use href="#i-mirror"/></svg><span class="lbl">Mirror</span>
+          </button>
         </div>
       </div>
 
@@ -523,7 +629,7 @@ svg{display:block}
     <aside class="grid" style="align-content:start">
       <article class="card">
         <h3 style="font-size:17px">Lesson progress</h3>
-        <div class="segs" id="segs"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i></div>
+        <div class="segs" id="segs" role="img" aria-label="Lesson progress: step 3 of 6"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i></div>
         <div class="row" style="justify-content:space-between"><span class="eyebrow num" id="stepLabel">Step 3 of 6</span><span class="pill" id="stepPill">Watch</span></div>
         <div class="row" style="margin-top:16px;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:600"><span>Watch</span><span>Copy</span><span>Quiz</span></div>
         <div class="row" style="margin-top:16px;gap:10px">
@@ -535,6 +641,14 @@ svg{display:block}
         <h3 style="font-size:17px" id="howToTitle">How to sign NAME</h3>
         <ol class="steps" id="stepsList"></ol>
         <p class="eyebrow" id="lessonTip" style="margin-top:12px"></p>
+      </article>
+      <article class="card" id="hlmCard">
+        <div class="hlm-hd">
+          <h3 style="font-size:17px">What the sign is made of</h3>
+          <span class="pill" id="hlmKind">Vocabulary</span>
+        </div>
+        <p class="eyebrow" style="margin:6px 0 0">Every ASL sign breaks into three parts. Read them in order: shape, then where it happens, then how it travels.</p>
+        <div class="hlm" id="hlmBody"></div>
       </article>
       <article class="card flat" style="background:var(--soft);border-color:transparent">
         <div class="row"><svg class="ic" style="stroke:var(--accent)"><use href="#i-eye"/></svg><b>Tip</b></div>
@@ -550,7 +664,7 @@ svg{display:block}
     <div><p class="eyebrow" id="quizEyebrow">Greetings · Question 1 of 10</p><h1>Practice</h1></div>
     <div class="chips"><span class="chip" id="hearts"><svg class="ic" style="stroke:var(--bad)"><use href="#i-flame"/></svg><span class="num">4 hearts</span></span></div>
   </header>
-  <div class="bar" style="margin:-8px 0 24px;height:10px"><i id="quizProgress" style="width:40%"></i></div>
+  <div class="bar" role="progressbar" aria-label="Practice progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 of 10 answered" style="margin:-8px 0 24px;height:10px"><i id="quizProgress" style="width:0%"></i></div>
 
   <div class="split">
     <div id="quizArea" style="min-width:0"></div>
@@ -592,12 +706,12 @@ svg{display:block}
   <div class="split" style="margin-top:18px">
     <article class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="font-size:18px">Weekly activity</h3><span class="eyebrow">Minutes per day</span></div>
-      <div class="chart" id="chart"></div>
+      <div class="chart" id="chart" role="img" aria-label="Weekly activity chart showing minutes practiced each day"></div>
     </article>
     <article class="card">
       <h3 style="font-size:18px" id="lvlTitle">Level 7</h3>
       <p class="eyebrow" id="lvlSub">Fluent Fingers · 2,480 of 2,800 XP</p>
-      <div class="row" style="justify-content:center;margin:22px 0"><div class="ring" id="lvlRing" style="--p:88;width:150px;height:150px"><span style="width:122px;height:122px;flex-direction:column;font-size:30px"><b class="num" style="font-family:var(--font-d)">88%</b><small class="eyebrow" style="font-family:var(--font-b)">to level 8</small></span></div></div>
+      <div class="row" style="justify-content:center;margin:22px 0"><div class="ring" id="lvlRing" role="img" aria-label="88 percent of the way to level 8" style="--p:88;width:150px;height:150px"><span style="width:122px;height:122px;flex-direction:column;font-size:30px"><b class="num" style="font-family:var(--font-d)">88%</b><small class="eyebrow" style="font-family:var(--font-b)">to level 8</small></span></div></div>
       <div class="row" style="justify-content:space-between"><span class="pill" id="lvlFrom">Level 7</span><span class="pill good" id="lvlTo">Level 8 · Signal Smith</span></div>
     </article>
   </div>

@@ -77,3 +77,73 @@ const LESSONS = [
 
 /* Steps for the lesson player: watch → copy → quiz, three signs each */
 const STEPS = ["Watch", "Copy", "Quiz"];
+
+/* ---- Handshape / Location / Movement ------------------------------------
+   The three parameters every ASL sign is built from. Used by the lesson
+   breakdown card and by the mistake panel on Practice. */
+const HLM = {
+  HELLO:     { hs: "Flat open hand (B handshape)",        loc: "At the eyebrow",                          mv: "Arcs outward and away from the head, like a salute" },
+  GOODBYE:   { hs: "Open hand, fingers relaxed",          loc: "Raised beside the head",                   mv: "A small side-to-side wave at the wrist" },
+  THANK_YOU: { hs: "Flat open hand (B handshape)",        loc: "Starting at the chin",                     mv: "Moves forward and down toward the other person" },
+  PLEASE:    { hs: "Flat open hand",                      loc: "Flat against the chest",                   mv: "A small circular rub" },
+  NICE:      { hs: "Flat open hands, palms down",         loc: "Dominant palm resting on the back of the other hand", mv: "Slides forward across the other palm" },
+  MEET:      { hs: "Flattened-1 handshapes, index fingers up on both hands", loc: "Neutral space in front of the chest", mv: "Both hands come together until the index fingers touch" },
+  NAME:      { hs: "H handshapes — index and middle extended together, on both hands", loc: "Neutral space in front of the chest", mv: "The dominant H taps the other H twice in an X" },
+  MY:        { hs: "Flat open hand (B handshape)",        loc: "Flat against the chest",                   mv: "Presses in — the hand does not travel" },
+  YOUR:      { hs: "Flat open hand (B handshape)",        loc: "Neutral space toward the listener",        mv: "Pushes forward toward the person you are addressing" },
+  WHERE:     { hs: "1 handshape — index finger extended", loc: "Neutral space at shoulder height",         mv: "The index wags side to side twice" },
+  WHAT:      { hs: "Open hands, palms facing up",         loc: "Neutral space in front of the chest",      mv: "A small shake of both hands" },
+  YES:       { hs: "Fist (S handshape)",                  loc: "Neutral space at shoulder height",         mv: "The wrist nods up and down, like a head nodding" },
+  NO:        { hs: "Index and middle finger extended, thumb tucked", loc: "Neutral space in front of the shoulder", mv: "The two fingers snap shut onto the thumb" },
+  NAME_SIGN: { hs: "Changes with each letter being spelled", loc: "Neutral space at shoulder height",       mv: "The letters flow one after another, hand held steady" }
+}
+
+/* Fingerspelling always happens in one fixed neutral space, so letters differ
+   by handshape and movement — never by location. `n` is how many fingers are
+   held out, `dir` where they point, `thumb` where the thumb sits. */
+const FEAT = {
+  A: { n: 0, dir: "fist",   thumb: "rests the thumb along the side of the index finger" },
+  B: { n: 4, dir: "up",     thumb: "folds the thumb across the palm" },
+  C: { n: 4, dir: "curved", thumb: "holds the thumb opposite the fingers" },
+  D: { n: 1, dir: "up",     thumb: "touches the thumb to the three curled fingers" },
+  E: { n: 0, dir: "curled", thumb: "rests the fingertips on top of the thumb" },
+  F: { n: 3, dir: "up",     thumb: "touches the thumb tip to the index tip" },
+  G: { n: 1, dir: "side",   thumb: "keeps the thumb parallel under the index" },
+  H: { n: 2, dir: "side",   thumb: "tucks the thumb in" },
+  I: { n: 1, dir: "up",     thumb: "wraps the thumb across the front of the fist" },
+  J: { n: 1, dir: "up",     thumb: "wraps the thumb across the front of the fist", move: "down, then curves to the left" },
+  K: { n: 2, dir: "up",     thumb: "wedges the thumb between the two fingers" },
+  L: { n: 1, dir: "up",     thumb: "sticks the thumb straight out to the side" },
+  M: { n: 3, dir: "down",   thumb: "tucks the thumb under three fingers" },
+  N: { n: 2, dir: "down",   thumb: "tucks the thumb under two fingers" },
+  O: { n: 4, dir: "circle", thumb: "brings the thumb up to meet the fingertips" },
+  P: { n: 2, dir: "down",   thumb: "wedges the thumb between the two fingers" },
+  Q: { n: 1, dir: "down",   thumb: "keeps the thumb parallel under the index" },
+  R: { n: 2, dir: "up",     thumb: "curls the thumb into the fist", cross: true },
+  S: { n: 0, dir: "fist",   thumb: "wraps the thumb across the front of the fingers" },
+  T: { n: 0, dir: "fist",   thumb: "pokes the thumb out between the index and middle fingers" },
+  U: { n: 2, dir: "up",     thumb: "curls the thumb into the fist", spread: "together" },
+  V: { n: 2, dir: "up",     thumb: "curls the thumb into the fist", spread: "apart" },
+  W: { n: 3, dir: "up",     thumb: "tucks the thumb under the pinky" },
+  X: { n: 1, dir: "hooked", thumb: "curls the thumb into the fist" },
+  Y: { n: 2, dir: "out",    thumb: "extends the thumb out with the pinky" },
+  Z: { n: 1, dir: "up",     thumb: "touches the thumb to the three curled fingers", move: "across, down-left, then across" }
+};
+
+const DIR_WORDS = {
+  fist:   "holds a closed fist",
+  up:     "points the fingers straight up",
+  side:   "points the fingers sideways",
+  down:   "points the hand downward",
+  curved: "curves the hand into an open C",
+  circle: "brings the fingertips together into a circle",
+  hooked: "hooks the index finger into a curve",
+  out:    "extends the thumb and pinky outward"
+};
+
+const COUNT_WORDS = ["no fingers", "one finger", "two fingers", "three fingers", "four fingers"];
+
+const SPREAD_WORDS = {
+  together: "holds the two fingers together",
+  apart:    "spreads the two fingers apart"
+};
