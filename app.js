@@ -75,11 +75,56 @@
     });
   }
 
-  /* Render a hand illustration as inline SVG */
-  function sig(key, cls) {
+  /* Render a hand illustration as inline SVG.
+     `photo` names the real photograph to prefer (a letter A–Z). The drawn
+     hand stays in the markup as the fallback if the photo is missing. */
+  function sig(key, cls, photo) {
     var body = typeof handSVG === "function" ? handSVG(key) : "";
-    return '<svg class="sig ' + (cls || "") + '" viewBox="0 0 120 130" aria-hidden="true">' + body + "</svg>";
+    /* Only an explicit `photo` gets a photograph: a word whose handshape
+       happens to be a single letter (Where → "W") must stay a drawing. */
+    var p = /^[A-Z]$/.test(photo || "") ? photo : "";
+    return '<svg class="sig ' + (cls || "") + '"' +
+      (p ? ' data-photo="' + p + '"' : "") +
+      ' viewBox="0 0 120 130" aria-hidden="true">' + body + "</svg>";
   }
+
+  /* Swap drawn hands for the real photographs, keeping the drawing as the
+     fallback whenever a photo is missing or fails to load. */
+  function usePhoto(el) {
+    var L = el.getAttribute("data-photo") || el.getAttribute("data-s");
+    if (!/^[A-Z]$/.test(L) || el.closest(".hero, .cat")) return;
+    var art = el.closest(".tile-art");
+    var img = new Image();
+    img.className = "photo";
+    img.alt = "Sign for the letter " + L;
+    img.decoding = "async";
+    img.src = "img/" + L + ".jpg";
+    img.onerror = function () {
+      if (art) art.classList.remove("ph");
+      if (img.parentNode) img.replaceWith(el);
+    };
+    if (art) art.classList.add("ph");
+    el.replaceWith(img);
+  }
+
+  function photoPass(root) {
+    if (!root || root.nodeType !== 1) return;
+    var list = [];
+    if (root.matches && root.matches("svg.sig[data-photo],svg.sig[data-s]")) list.push(root);
+    if (root.querySelectorAll) {
+      list = list.concat([].slice.call(root.querySelectorAll("svg.sig[data-photo],svg.sig[data-s]")));
+    }
+    list.forEach(usePhoto);
+  }
+
+  if (window.MutationObserver && document.body) {
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        [].slice.call(m.addedNodes).forEach(photoPass);
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  photoPass(document.body);
 
   function levelFor(xp) { return Math.floor(xp / 400) + 1; }
   var LEVEL_NAMES = ["", "Newcomer", "Hand Starter", "Finger Fighter", "Sign Spotter",
@@ -94,8 +139,8 @@
     return '<svg class="ic"' + (style ? ' style="' + style + '"' : "") + '><use href="#' + id + '"/></svg>';
   }
 
-  function tile(shape, tileCls) {
-    return '<div class="tile-art ' + tileCls + '">' + sig(shape) + "</div>";
+  function tile(shape, tileCls, photo) {
+    return '<div class="tile-art ' + tileCls + '">' + sig(shape, "", photo) + "</div>";
   }
 
   /* ======================================================================
@@ -219,7 +264,7 @@
       var s = SIGNS[l];
       return '<button class="card letter' + (done ? " done" : "") + (locked ? " lock" : "") +
         '" data-letter="' + l + '" type="button">' +
-        '<div class="tile-art ' + tiles[i % 6] + '">' + sig(s.shape) + "</div>" +
+        '<div class="tile-art ' + tiles[i % 6] + '">' + sig(s.shape, "", l) + "</div>" +
         "<b>" + l + "</b></button>";
     }).join("");
 
@@ -248,7 +293,7 @@
           '<span class="pill">' + body.kind + "</span>" +
           '<button class="iconbtn" data-close aria-label="Close">' + icon("i-x") + "</button>" +
         "</div>" +
-        tile(body.shape, "t1").replace('class="tile-art t1"', 'class="tile-art t1" style="max-width:190px;margin:0 auto 18px"') +
+        tile(body.shape, "t1", s ? key : "").replace('class="tile-art t1"', 'class="tile-art t1" style="max-width:190px;margin:0 auto 18px"') +
         '<h2 style="text-align:center;font-size:28px;margin-bottom:6px">' + esc(body.label) + "</h2>" +
         '<p style="text-align:center;color:var(--muted);margin-bottom:18px">' + esc(body.how) + "</p>" +
         '<div class="row" style="background:var(--soft);padding:14px;border-radius:16px;align-items:flex-start">' +
@@ -567,7 +612,7 @@
     var labelOf = function (key) { return SIGNS[key] ? key : WORDS[key].label; };
 
     var promptArt = q.showSign
-      ? tile(shapeOf(q.answerKey), "t1")
+      ? tile(shapeOf(q.answerKey), "t1", q.kind === "letter" ? q.answerKey : "")
       : '<div class="tile-art t2" style="display:grid;place-items:center"><b style="font-family:var(--font-d);font-size:44px;color:#fff">' +
         esc(labelOf(q.answerKey)) + "</b></div>";
 
