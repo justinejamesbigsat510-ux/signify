@@ -1,6 +1,4 @@
 <!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Signify — learn American Sign Language. Fingerspelling A–Z with real handshape photos, vocabulary lessons, flashcards, practice quizzes and a weekly progress tracker."><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Signify</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235145E5'/%3E%3Cpath d='M42 24c-2.5-3-6-4.5-10-4.5-5 0-8.5 2.5-8.5 6.5 0 4 3 5.5 9 7 6.5 1.6 9.5 3.5 9.5 8 0 4.6-4 7.5-10 7.5-4.6 0-8.5-1.7-11-5' fill='none' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"></head><body>
-<meta name="claude:search" content="Signify is a visual design for an American Sign Language learning app. It has six screens: home dashboard, learn, lesson, practice, progress and profile, with a sidebar on desktop and bottom navigation on phones. Light and dark themes. Similar to Duolingo or a language-learning dashboard.">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
 <style>
 /* Layout: fixed glass sidebar (rail on tablet, bottom bar on phone) + single scrolling stage of soft cards on a lavender-washed ground. */
@@ -73,6 +71,8 @@ svg{display:block}
 .side-card b{font-family:var(--font-d);font-size:15px}
 .side-card p{font-size:13px;opacity:.85;margin:4px 0 12px}
 .side-card .btn{background:#fff;color:#3B30C8;width:100%}
+.side-card .bar{margin-top:10px;background:rgba(255,255,255,.25)}
+.side-card .bar i{background:#fff}
 
 .stage{margin-left:264px;padding:28px max(32px,env(safe-area-inset-right,0px)) 56px 40px;max-width:1360px}
 .view{display:none}
@@ -95,6 +95,7 @@ svg{display:block}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:14px;border:0;font-weight:700;background:var(--accent);color:var(--on-accent);box-shadow:0 8px 18px -8px var(--accent);transition:transform .15s}
 .btn:hover{transform:translateY(-1px)}
 .btn.ghost{background:var(--surface2);color:var(--ink);box-shadow:none}
+.btn.danger{background:var(--bad);color:var(--bg);box-shadow:0 8px 18px -8px var(--bad)}
 .btn.sm{padding:8px 14px;font-size:13px;border-radius:12px}
 .eyebrow{font-size:13px;font-weight:600;color:var(--muted)}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:34px 0 14px}
@@ -182,8 +183,9 @@ svg{display:block}
 .letter .lockbadge{position:absolute;right:5px;top:5px;z-index:2;width:22px;height:22px;border-radius:8px;
   background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 2px 6px rgba(23,26,43,.3)}
 .letter .lockbadge .ic{width:13px;height:13px;stroke-width:2.2}
-.letter .locklbl{display:block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+.letter .locklbl,.letter .nextlbl{display:block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
   color:var(--muted);margin-top:3px}
+.letter .nextlbl{color:var(--accent)}
 /* Fix3 — a dashed trace with an arrowhead marks the two letters that move. */
 .tile-art .motion{position:absolute;right:5px;bottom:5px;z-index:2;width:26px;height:26px;border-radius:9px;
   background:rgba(255,255,255,.94);border:1px solid var(--line);display:grid;place-items:center;
@@ -260,6 +262,9 @@ svg{display:block}
 .choice:hover{border-color:var(--lav)}
 .choice .k{width:30px;height:30px;border-radius:9px;background:var(--surface2);display:grid;place-items:center;font-size:13px;flex:none}
 .choice .st{margin-left:auto;display:none;width:22px;height:22px}
+/* "Find the sign" questions show hand images as the answer choices */
+.choice .choice-art{width:54px;height:54px;aspect-ratio:auto;border-radius:12px;flex:none}
+.choice .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .choice.sel{border-color:var(--accent);background:var(--soft)}
 .choice.sel .k{background:var(--accent);color:var(--on-accent)}
 .choice.ok{border-color:var(--good);background:var(--goodbg);color:var(--good)}
@@ -375,6 +380,14 @@ svg{display:block}
      step aside whenever the bar would otherwise be squeezed under ~130px. */
   .ctrl .hide-m{display:none}
 }
+/* The player column is at its narrowest just above the rail breakpoint
+   (1101–1280px), where the full sidebar and the two-column split still apply.
+   Drop the speed pill and tighten the gaps there so Mirror never clips. */
+@media (min-width:1101px) and (max-width:1280px){
+  .ctrl{gap:8px}
+  .ctrl .speed{display:none}
+  .ctrl .bar{min-width:48px}
+}
 @media (max-width:1100px){
   .side{width:88px;align-items:center;padding-inline:12px}
   .brand span,.nav a span,.nav .lbl-sec,.side-card{display:none}
@@ -401,18 +414,20 @@ svg{display:block}
   .g3.keep{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hero{padding:22px;min-height:0}
   .hero .copy{max-width:100%}
-  .hero h2{font-size:24px}
+  .hero h2{font-size:24px;max-width:76%}
   .hero .art{width:150px;right:-18px;top:-8px;bottom:auto;opacity:.9}
   .hero .art2{display:none}
-  .hero .copy p{max-width:70%}
+  .hero .copy p{max-width:78%}
   .card{padding:18px;border-radius:22px}
   .q{padding:18px}
   .q .prompt{grid-template-columns:1fr}
   .q .prompt .tile-art{max-width:170px}
   .player{border-radius:22px}
   .player .pbtn{width:54px;height:54px;right:10%}
-  .ctrl{padding:8px 12px;gap:10px;left:10px;right:10px;bottom:10px}
+  .ctrl{padding:8px 10px;gap:8px;left:10px;right:10px;bottom:10px}
   .ctrl .hide-s{display:none}
+  .ctrl .bar{min-width:32px}
+  .ctrl .speed{display:none}
   .chart{gap:8px}
   .alpha{grid-template-columns:repeat(4,1fr);gap:8px}
   .letter{padding:6px;border-radius:16px}
@@ -486,9 +501,9 @@ svg{display:block}
     <a href="#progress" aria-label="Progress"><svg class="ic"><use href="#i-progress"/></svg><span>Progress</span></a>
     <a href="#profile" aria-label="Profile"><svg class="ic"><use href="#i-profile"/></svg><span>Profile</span></a>
     <div class="lbl-sec">In progress</div>
-    <a href="#lesson" aria-label="Continue lesson: Greetings, part 3"><svg class="ic"><use href="#i-lesson"/></svg><span>Greetings, part 3</span></a>
+    <a href="#lesson" id="sideLessonLink" aria-label="Continue lesson: Introducing yourself"><svg class="ic" aria-hidden="true"><use href="#i-lesson"/></svg><span id="sideLesson">Introducing yourself</span></a>
   </nav>
-  <div class="side-card"><b>Signify Plus</b><p>Slow-motion playback and a signing partner for every lesson.</p><button class="btn sm">See what's included</button></div>
+  <div class="side-card"><b>Today's goal</b><p id="sideGoal">0 of 30 min practiced</p><div class="bar" role="progressbar" aria-label="Today's practice goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"><i id="sideGoalBar" style="width:0%"></i></div></div>
 </aside>
 
 <main class="stage">
@@ -496,12 +511,12 @@ svg{display:block}
 <!-- ===================== HOME ===================== -->
 <section class="view" id="v-home">
   <header class="top">
-    <div><p class="eyebrow">Sunday, December 20</p><h1>Good evening, Maya</h1></div>
+    <div><p class="eyebrow" id="homeDate">Sunday, December 20</p><h1 id="homeGreet">Good evening, Maya</h1></div>
     <div class="chips">
-      <span class="chip"><svg class="ic" style="stroke:#F08A24"><use href="#i-flame"/></svg><span class="num" id="streakChip">14</span></span>
-      <span class="chip"><svg class="ic" style="stroke:var(--accent)"><use href="#i-bolt"/></svg><span class="num" id="xpChip">2,480 XP</span></span>
-      <button class="iconbtn" aria-label="Notifications"><svg class="ic"><use href="#i-bell"/></svg></button>
-      <span class="avatar">MR</span>
+      <span class="chip"><svg class="ic" style="stroke:#F08A24" aria-hidden="true"><use href="#i-flame"/></svg><span class="num" id="streakChip">14</span></span>
+      <span class="chip"><svg class="ic" style="stroke:var(--accent)" aria-hidden="true"><use href="#i-bolt"/></svg><span class="num" id="xpChip">2,480 XP</span></span>
+      <button class="iconbtn" id="bellBtn" type="button" aria-label="Notifications"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></button>
+      <span class="avatar" id="homeAvatar">MR</span>
     </div>
   </header>
 
@@ -510,7 +525,7 @@ svg{display:block}
       <div class="art2"><svg class="sig" data-s="V"></svg></div>
       <div class="art"><svg class="sig" data-s="HELLO"></svg></div>
       <div class="copy">
-        <span class="tag"><svg class="ic" style="width:16px;height:16px"><use href="#i-clock"/></svg>Today's lesson · 12 min</span>
+        <span class="tag"><svg class="ic" style="width:16px;height:16px" aria-hidden="true"><use href="#i-clock"/></svg>Today's lesson · 7 min</span>
         <h2>Introduce yourself in ASL</h2>
         <p>Sign your name, say where you're from, and ask someone theirs. Six new signs, one short conversation.</p>
       </div>
@@ -521,7 +536,7 @@ svg{display:block}
       <article class="card">
         <div class="stat">
           <div class="em" style="background:#FFF0E0"><svg class="ic" style="stroke:#F08A24;width:28px;height:28px"><use href="#i-flame"/></svg></div>
-          <div><b class="num">14 day streak</b><span id="streakCopy">Your longest yet. Sign today to make it 15.</span></div>
+          <div><b class="num" id="streakBig">14 day streak</b><span id="streakCopy">Your longest yet. Sign today to make it 15.</span></div>
         </div>
         <div class="week" id="weekStrip" role="img" aria-label="Last seven days of practice"></div>
       </article>
@@ -540,13 +555,13 @@ svg{display:block}
   <div class="grid g2">
     <a class="card cont" href="#lesson">
       <div class="tile-art t1"><svg class="sig" data-s="HELLO"></svg></div>
-      <div style="flex:1;min-width:0"><span class="pill">Beginner · Unit 2</span><h3 style="margin:8px 0 4px;font-size:18px">Greetings and Manners</h3><p class="eyebrow">Lesson 3 of 5 · Hello, goodbye, please</p></div>
-      <div class="ring" id="contRing" role="img" aria-label="Greetings and Manners course, 62 percent complete" style="--p:62"><span class="num">62%</span></div>
+      <div style="flex:1;min-width:0"><span class="pill">Beginner · Unit 2</span><h3 style="margin:8px 0 4px;font-size:18px">Greetings and Manners</h3><p class="eyebrow" id="contNote">Lesson 3 of 4 · Introducing yourself</p></div>
+      <div class="ring" id="contRing" role="img" aria-label="Greetings and Manners course, 50 percent complete" style="--p:50"><span class="num">50%</span></div>
     </a>
-    <a class="card cont" href="#learn">
+    <a class="card cont" href="#learn" id="alphaCont">
       <div class="tile-art t5"><svg class="sig" data-s="L"></svg></div>
-      <div style="flex:1;min-width:0"><span class="pill good">Review due</span><h3 style="margin:8px 0 4px;font-size:18px">Fingerspelling A–Z</h3><p class="eyebrow">8 letters to refresh</p></div>
-      <div class="ring" role="img" aria-label="Fingerspelling A to Z review, 88 percent complete" style="--p:88"><span class="num">88%</span></div>
+      <div style="flex:1;min-width:0"><span class="pill" id="alphaContPill">In progress</span><h3 style="margin:8px 0 4px;font-size:18px">Fingerspelling A–Z</h3><p class="eyebrow" id="alphaContNote">11 of 26 letters learned</p></div>
+      <div class="ring" id="alphaContRing" role="img" aria-label="Fingerspelling A to Z, 42 percent of letters learned" style="--p:42"><span class="num">42%</span></div>
     </a>
   </div>
 
@@ -560,17 +575,16 @@ svg{display:block}
     <a class="card cat" href="#learn"><div class="tile-art t6"><svg class="sig" data-s="I"></svg></div><div><b>Feelings</b><span>20 signs</span></div></a>
   </div>
 
-  <div class="sec-h"><h2>Daily challenge</h2><span class="pill warn">Resets in 2h 11m</span></div>
+  <div class="sec-h"><h2>Daily challenge</h2><span class="pill warn" id="challengeReset">Resets at midnight</span></div>
   <article class="card challenge">
-    <div class="grid g2" style="align-items:center;gap:28px">
-      <div class="row" style="gap:20px">
-        <div class="tile-art t1" style="width:120px;flex:none"><svg class="sig" data-s="Y"></svg></div>
-        <div><p class="eyebrow">Which sign is this?</p><h3 style="font-size:22px;margin:4px 0 6px">Spot the letter</h3><p class="eyebrow" id="challengeCount">3 questions · +25 XP</p></div>
+    <div class="row" style="gap:20px;flex-wrap:wrap">
+      <div class="tile-art t1" style="width:104px;flex:none"><svg class="sig" data-s="Y"></svg></div>
+      <div style="flex:1;min-width:190px">
+        <p class="eyebrow">A quick three-question warm-up</p>
+        <h3 style="font-size:22px;margin:4px 0 6px">Letters and everyday signs</h3>
+        <p class="eyebrow" id="challengeCount">3 questions · +25 XP bonus</p>
       </div>
-      <div>
-        <div class="options" style="margin:0 0 14px" id="challengeOpts"><div class="opt">I</div><div class="opt" style="border-color:var(--accent);background:var(--soft);color:var(--accent)">Y</div><div class="opt">L</div><div class="opt">W</div></div>
-        <a class="btn" href="#practice" style="width:100%" id="challengeBtn">Take the challenge</a>
-      </div>
+      <a class="btn" href="#practice" id="challengeBtn">Take the challenge</a>
     </div>
   </article>
 </section>
@@ -579,40 +593,52 @@ svg{display:block}
 <section class="view" id="v-learn">
   <header class="top">
     <div><p class="eyebrow">ASL curriculum</p><h1>Learn</h1></div>
-    <div class="tabs"><button class="tab on">All</button><button class="tab">Alphabet</button><button class="tab">Vocabulary</button><button class="tab">Phrases</button></div>
+    <div class="tabs" role="group" aria-label="Filter learning content">
+      <button class="tab on" type="button" data-filter="all" aria-pressed="true">All</button>
+      <button class="tab" type="button" data-filter="alphabet" aria-pressed="false">Alphabet</button>
+      <button class="tab" type="button" data-filter="vocab" aria-pressed="false">Vocabulary</button>
+      <button class="tab" type="button" data-filter="phrases" aria-pressed="false">Phrases</button>
+    </div>
   </header>
 
-  <div class="sec-h" style="margin-top:0"><h2>Fingerspelling</h2><span class="pill good num" id="alphaCount">11 of 26 learned</span></div>
-  <div class="alpha" id="alpha"></div>
+  <div class="sec-h" data-group="alphabet" style="margin-top:0"><h2>Fingerspelling</h2><span class="pill good num" id="alphaCount">11 of 26 learned</span></div>
+  <div class="alpha" id="alpha" data-group="alphabet"></div>
 
-  <div class="sec-h"><h2>Course levels</h2><a href="#learn">Compare levels</a></div>
-  <div class="grid g3" id="levels"></div>
+  <div class="sec-h" data-group="vocab"><h2>Course levels</h2><span class="eyebrow">Beginner to conversational</span></div>
+  <div class="grid g3" id="levels" data-group="vocab"></div>
 
-  <div class="sec-h"><h2>Lessons in Unit 2</h2><a href="#lesson">Open current</a></div>
-  <div class="grid g4" id="lessonGrid"></div>
+  <div class="sec-h" data-group="vocab"><h2>Lessons in Unit 2</h2><a href="#lesson">Open current</a></div>
+  <div class="grid g4" id="lessonGrid" data-group="vocab"></div>
+
+  <article class="card" id="phrasesEmpty" hidden style="margin-top:0">
+    <span class="pill">Phrases</span>
+    <h3 style="font-size:20px;margin:10px 0 6px">Conversation phrases are coming soon</h3>
+    <p class="eyebrow">Unit 3 will cover greetings in full sentences, asking for repetition, and polite goodbyes. In the meantime, practice the Unit 2 vocabulary in a quiz.</p>
+    <a class="btn sm" href="#practice" style="margin-top:14px">Go to Practice</a>
+  </article>
 </section>
 
 <!-- ===================== LESSON ===================== -->
 <section class="view" id="v-lesson">
   <header class="top">
     <div><p class="eyebrow" id="lessonEyebrow"><a href="#learn" style="color:var(--accent);font-weight:700">Beginner</a> · Unit 2 · Lesson 3</p><h1 id="lessonTitle">Introducing yourself</h1></div>
-    <div class="chips"><span class="chip"><svg class="ic" style="stroke:var(--accent)"><use href="#i-clock"/></svg><span id="lessonDur">7 min</span></span><span class="chip"><svg class="ic" style="stroke:var(--accent)"><use href="#i-bolt"/></svg>+60 XP</span></div>
+    <div class="chips"><span class="chip"><svg class="ic" style="stroke:var(--accent)" aria-hidden="true"><use href="#i-clock"/></svg><span id="lessonDur">7 min</span></span><span class="chip"><svg class="ic" style="stroke:var(--accent)" aria-hidden="true"><use href="#i-bolt"/></svg><span id="lessonXp">+60 XP</span></span></div>
   </header>
 
   <div class="split">
     <div style="min-width:0">
       <div class="player">
-        <span class="cap">NAME · sign with your dominant hand</span>
+        <span class="cap" id="playerCap">NAME · sign with your dominant hand</span>
         <div class="big" id="playerArt"><svg class="sig" data-s="V"></svg></div>
-        <span class="pbtn"><svg class="ic" style="width:30px;height:30px;margin-left:3px"><use href="#i-play"/></svg></span>
+        <span class="pbtn" aria-hidden="true"><svg class="ic" style="width:30px;height:30px;margin-left:3px"><use href="#i-play"/></svg></span>
         <div class="ctrl glass" style="background:rgba(255,255,255,.1)">
-          <svg class="ic"><use href="#i-play"/></svg>
-          <span class="num">2:34</span>
-          <div class="bar" role="progressbar" aria-label="Playback position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-valuetext="2 minutes 34 seconds of 7 minutes 5 seconds"><i style="width:36%"></i></div>
-          <span class="num hide-s">7:05</span>
+          <svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>
+          <span class="num" id="playerElapsed">2:34</span>
+          <div class="bar" role="progressbar" aria-label="Playback position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-valuetext="2 minutes 34 seconds of 7 minutes 5 seconds"><i id="playerBar" style="width:36%"></i></div>
+          <span class="num hide-s" id="playerDur">7:05</span>
           <span class="speed">0.75x</span>
-          <svg class="ic hide-m"><use href="#i-rep"/></svg>
-          <svg class="ic hide-m"><use href="#i-vol"/></svg>
+          <svg class="ic hide-m" aria-hidden="true"><use href="#i-rep"/></svg>
+          <svg class="ic hide-m" aria-hidden="true"><use href="#i-vol"/></svg>
           <button class="tgl" id="slowTog" type="button" aria-pressed="false" aria-label="Slow motion">
             <svg class="ic" aria-hidden="true"><use href="#i-slow"/></svg><span class="lbl">Slow motion</span>
           </button>
@@ -662,7 +688,7 @@ svg{display:block}
 <section class="view" id="v-practice">
   <header class="top">
     <div><p class="eyebrow" id="quizEyebrow">Greetings · Question 1 of 10</p><h1>Practice</h1></div>
-    <div class="chips"><span class="chip" id="hearts"><svg class="ic" style="stroke:var(--bad)"><use href="#i-flame"/></svg><span class="num">4 hearts</span></span></div>
+    <div class="chips"><span class="chip" id="hearts" aria-label="5 of 5 hearts left"><svg class="ic" style="stroke:var(--bad)" aria-hidden="true"><use href="#i-flame"/></svg><span class="num">5 hearts</span></span></div>
   </header>
   <div class="bar" role="progressbar" aria-label="Practice progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 of 10 answered" style="margin:-8px 0 24px;height:10px"><i id="quizProgress" style="width:0%"></i></div>
 
@@ -697,8 +723,8 @@ svg{display:block}
 <!-- ===================== PROGRESS ===================== -->
 <section class="view" id="v-progress">
   <header class="top">
-    <div><p class="eyebrow">December 14 – 20</p><h1>Progress</h1></div>
-    <div class="tabs"><button class="tab on">Week</button><button class="tab">Month</button><button class="tab">All time</button></div>
+    <div><p class="eyebrow" id="progressRange">Last 7 days</p><h1>Progress</h1></div>
+    <span class="pill">Last 7 days</span>
   </header>
 
   <div class="grid g4" id="kpis"></div>
@@ -740,7 +766,7 @@ svg{display:block}
     <div class="body">
       <div class="big-av" id="profAv">MR</div>
       <div class="grow"><h1 id="profName">Maya Reyes</h1><p class="eyebrow" id="profSub">Learning since September 2026 · Level 7</p></div>
-      <button class="btn ghost">Edit profile</button>
+      <button class="btn ghost" id="editProfBtn" type="button">Edit profile</button>
     </div>
   </article>
 
@@ -751,9 +777,9 @@ svg{display:block}
       <h3 style="font-size:18px;margin-bottom:6px">Settings</h3>
       <div class="set">
         <div class="it"><span class="ico"><svg class="ic"><use href="#i-moon"/></svg></span><div><b>Dark mode</b><span class="d">Easier on the eyes at night</span></div><button class="tog" id="themeTog" aria-label="Toggle dark mode"></button></div>
-        <div class="it"><span class="ico"><svg class="ic"><use href="#i-bell"/></svg></span><div><b>Daily reminder</b><span class="d">A nudge before your streak ends</span></div><span class="val num" id="remVal">7:30 PM</span></div>
-        <div class="it" id="goalRow" role="button" tabindex="0"><span class="ico"><svg class="ic"><use href="#i-clock"/></svg></span><div><b>Daily goal</b><span class="d">How long you want to practice</span></div><span class="val" id="goalVal">30 min <svg class="ic" style="width:16px;height:16px"><use href="#i-chev"/></svg></span></div>
-        <div class="it" id="speedRow" role="button" tabindex="0"><span class="ico"><svg class="ic"><use href="#i-play"/></svg></span><div><b>Default video speed</b><span class="d">Slower is better for new signs</span></div><span class="val" id="speedVal">0.75x <svg class="ic" style="width:16px;height:16px"><use href="#i-chev"/></svg></span></div>
+        <div class="it" id="remRow" role="button" tabindex="0"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></span><div><b>Daily reminder</b><span class="d">A nudge before your streak ends</span></div><span class="val num" id="remVal">7:30 PM</span></div>
+        <div class="it" id="goalRow" role="button" tabindex="0"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span><div><b>Daily goal</b><span class="d">How long you want to practice</span></div><span class="val" id="goalVal">30 min <svg class="ic" style="width:16px;height:16px" aria-hidden="true"><use href="#i-chev"/></svg></span></div>
+        <div class="it" id="speedRow" role="button" tabindex="0"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><div><b>Default video speed</b><span class="d">Slower is better for new signs</span></div><span class="val" id="speedVal">0.75x <svg class="ic" style="width:16px;height:16px" aria-hidden="true"><use href="#i-chev"/></svg></span></div>
         <div class="it"><span class="ico"><svg class="ic"><use href="#i-eye"/></svg></span><div><b>Captions on videos</b><span class="d">Show the English gloss</span></div><button class="tog on" id="capTog" aria-label="Captions"></button></div>
         <div class="it"><span class="ico"><svg class="ic"><use href="#i-rep"/></svg></span><div><b>Reset progress</b><span class="d">Start over from a clean slate</span></div><button class="btn ghost sm" id="resetBtn" type="button">Reset</button></div>
       </div>
@@ -761,11 +787,7 @@ svg{display:block}
     <div class="grid" style="align-content:start">
       <article class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="font-size:18px">Achievements</h3><a class="eyebrow" style="color:var(--accent);font-weight:700" href="#progress">See all</a></div>
-        <div class="grid g3 keep" style="gap:10px">
-          <div class="ach" style="padding:6px"><div class="medal m1" style="width:54px;height:54px"><svg viewBox="0 0 24 24"><use href="#i-flame"/></svg></div><b>Two weeks</b></div>
-          <div class="ach" style="padding:6px"><div class="medal m3" style="width:54px;height:54px"><svg viewBox="0 0 24 24"><use href="#i-star"/></svg></div><b>100 signs</b></div>
-          <div class="ach" style="padding:6px"><div class="medal m4" style="width:54px;height:54px"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></div><b>Flawless</b></div>
-        </div>
+        <div class="grid g3 keep" id="miniAch" style="gap:10px"></div>
       </article>
       <article class="card">
         <h3 style="font-size:18px">This week</h3>
@@ -777,7 +799,7 @@ svg{display:block}
 
 </main>
 
-<div id="sheet" hidden></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Sign details" hidden></div>
 
 <nav class="bnav" aria-label="Main">
   <a href="#home"><svg class="ic"><use href="#i-home"/></svg>Home</a>
@@ -792,12 +814,30 @@ svg{display:block}
 /* Hand illustrations: stylised, built from rounded strokes. Visual only. */
 (function(){
   var X=[44,56,68,80], M=[1,1.08,.98,.8], E=[48,0], C=[13,0];
+  /* Every letter has its own stylised fallback shape (shown only if its photo
+     fails to load). A, B, C, D, I, L, V, W, Y and HELLO were the originals;
+     E–Z below approximate the remaining handshapes with the same stroke kit. */
   var S={
     A:{f:[C,C,C,C],t:[-30,26]}, B:{f:[E,E,E,E],t:[68,22]},
     C:{f:[[40,-8],[44,-3],[43,3],[36,8]],t:[-42,30]}, D:{f:[E,C,C,C],t:[62,22]},
     L:{f:[E,C,C,C],t:[-78,32]}, V:{f:[[48,-9],[48,9],C,C],t:[62,22]},
     W:{f:[[48,-13],[48,0],[48,13],C],t:[66,22]}, Y:{f:[C,C,C,[48,4]],t:[-78,34]},
-    I:{f:[C,C,C,[48,3]],t:[62,22]}, HELLO:{f:[[48,-3],[48,0],[48,2],[48,5]],t:[-58,32]}
+    I:{f:[C,C,C,[48,3]],t:[62,22]}, HELLO:{f:[[48,-3],[48,0],[48,2],[48,5]],t:[-58,32]},
+    E:{f:[[20,0],[22,-6],[20,4],[18,-4]],t:[48,24]},
+    F:{f:[[16,0],[48,-8],[48,0],[48,8]],t:[-12,20]},
+    G:{f:[[46,68],C,C,C],t:[84,24]},
+    H:{f:[[46,66],[46,74],C,C],t:[62,22]},
+    K:{f:[[48,0],[48,-14],C,C],t:[8,26]},
+    M:{f:[[24,0],[24,0],[24,0],C],t:[10,12]},
+    N:{f:[[24,0],[24,0],C,C],t:[10,12]},
+    O:{f:[[20,-14],[20,-4],[20,6],[20,16]],t:[-24,20]},
+    P:{f:[[46,170],[46,156],C,C],t:[164,26]},
+    Q:{f:[[46,160],C,C,C],t:[150,24]},
+    R:{f:[[48,-3],[48,10],C,C],t:[62,22]},
+    S:{f:[C,C,C,C],t:[72,24]},
+    T:{f:[C,C,C,C],t:[10,18]},
+    U:{f:[[48,-4],[48,4],C,C],t:[62,22]},
+    X:{f:[[22,0],C,C,C],t:[62,22]}
   };
   function svg(k){
     var d=S[k]||S.A, o='', fl='', i;

@@ -10,35 +10,44 @@
 
   var KEY = "signify.v1";
 
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  /* "2026-12-22" → local Date (plain new Date("2026-12-22") would be UTC). */
+  function dayFromKey(k) { var p = String(k).split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
   function today(offset) {
     var d = new Date();
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() + (offset || 0));
-    return d.toISOString().slice(0, 10);
+    return ymd(d); /* local calendar date, not UTC */
   }
 
   /* Seed state mirrors the design's dashboard so the app opens looking right.
      "Reset progress" in Profile clears it back to a genuine day one. */
   function seed() {
     var days = {}, mins = [24, 33, 20, 45, 29, 37, 16];
-    for (var i = 6; i >= 0; i--) days[today(-i)] = { minutes: mins[6 - i], xp: mins[6 - i] * 28 };
+    for (var i = 6; i >= 0; i--) {
+      var m = mins[6 - i];
+      days[today(-i)] = { minutes: m, xp: m * 5 };
+    }
 
     var letters = "ABCDEFGHIJK".split("");
     var words = ["HELLO", "GOODBYE", "PLEASE", "THANK_YOU", "NAME", "MY", "WHERE", "NICE", "MEET"];
 
     return {
       name: "Maya",
+      lastName: "Reyes",
       initials: "MR",
       xp: 2480,
       streak: 14,
       bestStreak: 14,
       lastDay: today(0),
+      lastHeartDay: today(0),
       days: days,
       letters: letters,
       words: words,
       lessonsDone: ["u2l1", "u2l2"],
       lessonStep: { u2l3: 2 },
-      signsLearned: 186,
       hearts: 5,
       maxHearts: 5,
       dailyGoal: 30,
@@ -46,14 +55,89 @@
       captions: true,
       reminder: "7:30 PM",
       theme: "auto",
-      weeklyXp: [380, 460, 520, 610, 700, 860, 980, 1240],
-      challengeDone: false
+      challengeDone: false,
+      perfectQuiz: false,
+      nightSessions: 0
     };
+  }
+
+  function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+
+  /* Saved state can be partial, stale, or hand-edited. Never trust its shape:
+     merge it over a fresh seed, drop anything of the wrong type, and keep only
+     keys the content files actually know about. */
+  function normalize(raw) {
+    var d = seed();
+    if (!isObj(raw)) return d;
+    var out = {};
+    Object.keys(d).forEach(function (k) {
+      var v = raw[k], dv = d[k];
+      if (Array.isArray(dv)) out[k] = Array.isArray(v) ? v.slice() : dv;
+      else if (isObj(dv)) out[k] = isObj(v) ? v : dv;
+      else if (typeof dv === "number") out[k] = (typeof v === "number" && isFinite(v)) ? v : dv;
+      else if (typeof dv === "boolean") out[k] = typeof v === "boolean" ? v : dv;
+      else out[k] = typeof v === "string" ? v : dv;
+    });
+    var own = Object.prototype.hasOwnProperty;
+    if (typeof raw.currentLesson === "string" && LESSONS.some(function (L) { return L.id === raw.currentLesson; })) {
+      out.currentLesson = raw.currentLesson;
+    }
+
+    /* Keep only real content keys, drop duplicates, and ignore inherited
+       properties such as "constructor" or "toString". */
+    var seen = {};
+    out.letters = out.letters.filter(function (l) {
+      if (typeof l !== "string" || !own.call(SIGNS, l) || seen["L" + l]) return false;
+      seen["L" + l] = 1; return true;
+    });
+    out.letters.sort();
+    seen = {};
+    out.words = out.words.filter(function (w) {
+      if (typeof w !== "string" || !own.call(WORDS, w) || seen["W" + w]) return false;
+      seen["W" + w] = 1; return true;
+    });
+    seen = {};
+    out.lessonsDone = out.lessonsDone.filter(function (id) {
+      if (typeof id !== "string" || seen[id]) return false;
+      seen[id] = 1;
+      return LESSONS.some(function (L) { return L.id === id; });
+    });
+
+    var steps = {};
+    if (isObj(raw.lessonStep)) {
+      Object.keys(raw.lessonStep).forEach(function (id) {
+        var n = raw.lessonStep[id];
+        if (LESSONS.some(function (L) { return L.id === id; }) &&
+            typeof n === "number" && isFinite(n)) {
+          steps[id] = Math.max(0, Math.min(6, Math.floor(n)));
+        }
+      });
+    }
+    out.lessonStep = steps;
+
+    var days = {};
+    if (isObj(out.days)) {
+      Object.keys(out.days).forEach(function (k) {
+        var x = out.days[k];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !isObj(x)) return;
+        days[k] = { minutes: Math.max(0, +x.minutes || 0), xp: Math.max(0, +x.xp || 0) };
+      });
+    }
+    out.days = days;
+
+    if (["auto", "light", "dark"].indexOf(out.theme) < 0) out.theme = "auto";
+    if (!(out.dailyGoal >= 1 && out.dailyGoal <= 600)) out.dailyGoal = d.dailyGoal;
+    out.maxHearts = Math.max(1, Math.min(20, Math.floor(out.maxHearts) || 5));
+    out.hearts = Math.max(0, Math.min(out.maxHearts, Math.floor(out.hearts) || 0));
+    out.xp = Math.max(0, Math.floor(out.xp));
+    out.streak = Math.max(0, Math.floor(out.streak));
+    out.bestStreak = Math.max(out.streak, Math.floor(out.bestStreak));
+    return out;
   }
 
   var state;
   try {
-    state = JSON.parse(localStorage.getItem(KEY)) || seed();
+    state = normalize(JSON.parse(localStorage.getItem(KEY)));
   } catch (e) {
     state = seed();
   }
@@ -134,6 +218,33 @@
   function levelName(n) { return LEVEL_NAMES[n] || "ASL Ace"; }
 
   function fmt(n) { return Number(n).toLocaleString("en-US"); }
+
+  function learnedCount() { return state.letters.length + state.words.length; }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
+
+  /* The next letter / word the learner has not met yet. A quiz draws at most
+     one frontier letter and one frontier word; answering one correctly is
+     what unlocks the next. */
+  var WORD_ORDER = Object.keys(WORDS);
+  var ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  function frontierLetter() {
+    for (var i = 0; i < ALPHA.length; i++) if (state.letters.indexOf(ALPHA[i]) < 0) return ALPHA[i];
+    return null;
+  }
+  function frontierWord() {
+    for (var i = 0; i < WORD_ORDER.length; i++) if (state.words.indexOf(WORD_ORDER[i]) < 0) return WORD_ORDER[i];
+    return null;
+  }
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+  /* Short weekday names for the last seven days, ending today. */
+  function weekLabels() {
+    var out = [];
+    for (var i = 6; i >= 0; i--) {
+      out.push(dayFromKey(today(-i)).toLocaleDateString("en-US", { weekday: "short" }));
+    }
+    return out;
+  }
 
   function icon(id, style) {
     return '<svg class="ic"' + (style ? ' style="' + style + '"' : "") + '><use href="#' + id + '"/></svg>';
@@ -240,9 +351,19 @@
      5. CHROME — header stats, nav state, level bar
      ====================================================================== */
 
+  function paintHearts(n) {
+    var host = $("#hearts");
+    if (!host) return;
+    host.setAttribute("aria-label", n + " of " + state.maxHearts + " hearts left");
+    host.innerHTML = heartRow(n) + '<span class="num">' + n + (n === 1 ? " heart" : " hearts") + "</span>";
+  }
+
   function syncChrome() {
     $$("#streakChip").forEach(function (e) { e.textContent = state.streak; });
     $$("#xpChip").forEach(function (e) { e.textContent = fmt(state.xp) + " XP"; });
+    var av = $("#homeAvatar");
+    if (av) av.textContent = state.initials;
+    paintHearts(state.hearts);
 
     var lvl = levelFor(state.xp);
     var into = state.xp % 400;
@@ -252,7 +373,12 @@
     if (hero) {
       hero.querySelector("b").textContent = fmt(state.xp) + " XP";
       hero.querySelector("span").textContent = "Level " + lvl + " · " + levelName(lvl);
-      $("#homeXpBar").style.width = pct + "%";
+      var hb = $("#homeXpBar");
+      hb.style.width = pct + "%";
+      var hp = hb.parentNode;
+      hp.setAttribute("aria-valuenow", pct);
+      hp.setAttribute("aria-valuetext", pct + " percent");
+      hp.setAttribute("aria-label", "Progress to level " + (lvl + 1));
       $("#homeXpTo").textContent = (400 - into) + " XP to level " + (lvl + 1);
     }
 
@@ -262,6 +388,52 @@
       var p = Math.round(done / total * 100);
       ring.style.setProperty("--p", p);
       ring.querySelector("span").textContent = p + "%";
+      ring.setAttribute("aria-label", "Greetings and Manners course, " + p + " percent complete");
+    }
+
+    /* Second continue card: fingerspelling progress, derived from real letters */
+    var ar = $("#alphaContRing");
+    if (ar) {
+      var known = state.letters.length;
+      var ap = Math.round(known / 26 * 100);
+      ar.style.setProperty("--p", ap);
+      ar.querySelector("span").textContent = ap + "%";
+      ar.setAttribute("aria-label", "Fingerspelling A to Z, " + ap + " percent of letters learned");
+      var apill = $("#alphaContPill"), anote = $("#alphaContNote");
+      if (apill) {
+        apill.textContent = known === 0 ? "Start here" : known >= 26 ? "All learned" : "In progress";
+        apill.className = known === 0 ? "pill" : "pill good";
+      }
+      if (anote) anote.textContent = known === 0
+        ? "No letters yet — start with A"
+        : known >= 26 ? "All 26 letters learned" : known + " of 26 letters learned";
+    }
+
+    /* Sidebar "In progress" shortcut follows the lesson you last opened */
+    var sll = $("#sideLessonLink");
+    if (sll) {
+      var curL = LESSONS.filter(function (x) { return x.id === (state.currentLesson || "u2l3"); })[0] || LESSONS[2];
+      sll.setAttribute("aria-label", "Continue lesson: " + curL.title);
+      var slt = $("#sideLesson");
+      if (slt) slt.textContent = curL.title;
+      var cnote = $("#contNote");
+      if (cnote) cnote.textContent = "Lesson " + curL.n + " of " + LESSONS.length + " · " + curL.title;
+    }
+
+    /* Sidebar daily-goal widget */
+    var goal = Math.max(1, state.dailyGoal);
+    var mins = todayMinutes();
+    var gp = Math.round(clamp(mins / goal, 0, 1) * 100);
+    var sgText = $("#sideGoal");
+    if (sgText) {
+      sgText.textContent = mins >= goal
+        ? "Goal met — " + mins + " of " + goal + " min today"
+        : mins + " of " + goal + " min practiced today";
+      var sgBar = $("#sideGoalBar");
+      sgBar.style.width = gp + "%";
+      var sgp = sgBar.parentNode;
+      sgp.setAttribute("aria-valuenow", gp);
+      sgp.setAttribute("aria-valuetext", mins + " of " + goal + " minutes, " + gp + " percent");
     }
   }
 
@@ -273,31 +445,33 @@
   function renderAlpha() {
     var host = $("#alpha");
     if (!host) return;
-    var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
     var known = state.letters;
     var tiles = ["t1", "t2", "t3", "t4", "t5", "t6"];
+    /* fi = the first letter not yet learned: that tile is "Up next" and can be
+       opened and practiced. Everything after it stays locked until it is learned. */
+    var fi = 0;
+    while (fi < ALPHA.length && known.indexOf(ALPHA[fi]) >= 0) fi++;
 
-    host.innerHTML = letters.map(function (l, i) {
+    host.innerHTML = ALPHA.map(function (l, i) {
       var done = known.indexOf(l) >= 0;
-      /* Locked = the first letter you have not learned yet and beyond.
-         Everything before it is simply "not yet reviewed". */
-      var firstUnknown = known.length;
-      var locked = i > firstUnknown;
+      var next = !done && i === fi;
+      var locked = !done && i > fi;
       var s = SIGNS[l];
 
       /* Fix2 — a locked tile is a real disabled control: no pointer, no
          keyboard focus, a lock badge over the art and a "Locked" caption. */
       var badge = locked ? '<span class="lockbadge" aria-hidden="true">' + icon("i-lock") + "</span>" : "";
-      var caption = locked ? '<span class="locklbl">Locked</span>' : "";
+      var caption = locked ? '<span class="locklbl">Locked</span>'
+        : next ? '<span class="nextlbl">Up next</span>' : "";
 
       /* Fix3 — J and Z are the two letters that travel, so they carry a
          dashed trace with an arrowhead showing the path the finger draws. */
       var hint = motionHint(l);
 
-      return '<button class="card letter' + (done ? " done" : "") + (locked ? " lock" : "") +
+      return '<button class="card letter' + (done ? " done" : "") + (locked ? " lock" : "") + (next ? " next" : "") +
         '" data-letter="' + l + '" type="button"' +
         (locked ? ' disabled aria-disabled="true"' : "") +
-        ' aria-label="Letter ' + l + (locked ? ", locked" : done ? ", learned" : ", not started") + '">' +
+        ' aria-label="Letter ' + l + (locked ? ", locked" : done ? ", learned" : ", next to learn") + '">' +
         '<div class="tile-art ' + tiles[i % 6] + '">' + sig(s.shape, "", l) + badge + hint + "</div>" +
         "<b>" + l + "</b>" + caption + "</button>";
     }).join("");
@@ -307,18 +481,52 @@
     host.onclick = function (e) {
       var b = e.target.closest("[data-letter]");
       if (!b || b.disabled) return;
-      var l = b.getAttribute("data-letter");
-      if (state.letters.indexOf(l) >= 0) { openSign(l); return; }
-      toast(l + " is next — finish the letters before it first");
+      openSign(b.getAttribute("data-letter"));
     };
+  }
+
+  /* The sign sheet is a modal dialog: it locks the page behind it, moves focus
+     to its close button, closes on Escape or a backdrop click, and returns
+     focus to whatever opened it. */
+  var lastFocus = null;
+
+  function setBackgroundInert(on) {
+    [".stage", ".side", ".bnav"].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
+    });
+  }
+
+  function openSheet() {
+    var host = $("#sheet");
+    if (!host) return;
+    lastFocus = document.activeElement;
+    host.hidden = false;
+    setBackgroundInert(true);
+    var first = host.querySelector("[data-close]");
+    if (first) first.focus();
+  }
+
+  function closeSheet() {
+    var host = $("#sheet");
+    if (!host || host.hidden) return;
+    host.hidden = true;
+    setBackgroundInert(false);
+    var back = lastFocus;
+    lastFocus = null;
+    if (back && typeof back.focus === "function" && document.contains(back)) back.focus();
   }
 
   /* A single-sign detail sheet, reused by the alphabet grid and vocab cards */
   function openSign(key) {
     var s = SIGNS[key], w = WORDS[key];
+    if (!s && !w) return;
     var body = s
       ? { label: key, shape: s.shape, how: s.how, tip: s.tip, kind: "Fingerspelling" }
       : { label: w.label, shape: w.shape, how: w.how, tip: w.tip, kind: "Vocabulary" };
+    var known = s ? state.letters.indexOf(key) >= 0 : state.words.indexOf(key) >= 0;
+    var isNext = (s && key === frontierLetter()) || (w && key === frontierWord());
 
     var host = $("#sheet");
     var art = tile(body.shape, "t1", s ? key : "")
@@ -326,21 +534,27 @@
     if (s && MOVE_HINT[key]) {
       art = art.replace("</div>", motionHint(key) + "</div>");
     }
+    var cta = known ? "" :
+      '<button class="btn" id="sheetPractice" type="button" style="width:100%;margin-top:16px">' +
+      (isNext ? "Practice now to unlock " + esc(body.label) : "Practice this in a quiz") + "</button>";
     host.innerHTML =
       '<div class="card" style="max-width:460px;margin:0 auto">' +
         '<div class="row" style="justify-content:space-between;margin-bottom:14px">' +
-          '<span class="pill">' + body.kind + "</span>" +
+          '<span class="pill">' + body.kind + (known ? "" : " · not learned yet") + "</span>" +
           '<button class="iconbtn" data-close aria-label="Close">' + icon("i-x") + "</button>" +
         "</div>" +
         art +
-        '<h2 style="text-align:center;font-size:28px;margin-bottom:6px">' + esc(body.label) + "</h2>" +
+        '<h2 id="sheetTitle" style="text-align:center;font-size:28px;margin-bottom:6px">' + esc(body.label) + "</h2>" +
         '<p style="text-align:center;color:var(--muted);margin-bottom:18px">' + esc(body.how) + "</p>" +
         '<div class="row" style="background:var(--soft);padding:14px;border-radius:16px;align-items:flex-start">' +
           icon("i-eye", "stroke:var(--accent)") +
           '<span style="font-size:14px"><b>Watch out:</b> ' + esc(body.tip) + "</span>" +
         "</div>" +
+        cta +
       "</div>";
-    host.hidden = false;
+    host.setAttribute("aria-labelledby", "sheetTitle");
+    host.removeAttribute("aria-label");
+    openSheet();
   }
 
   function renderLearn() {
@@ -348,19 +562,25 @@
 
     var lvlHost = $("#levels");
     if (lvlHost) {
+      var doneCount = state.lessonsDone.length;
       lvlHost.innerHTML = LEVELS.map(function (L, i) {
-        var done = i === 0 ? 32 : (i === 1 ? 3 : 0);
-        var pct = Math.round(done / L.total * 100);
-        var pill = i === 0 ? '<span class="pill good">In progress</span>'
-          : i === 1 ? '<span class="pill">Next up</span>'
-          : '<span class="pill warn">Locked</span>';
-        var action = i === 0 ? '<a class="btn sm" href="#lesson">Resume</a>'
-          : '<button class="btn ghost sm">' + (i === 1 ? "Preview" : "Details") + "</button>";
+        var isFirst = i === 0;
+        var done = isFirst ? doneCount : 0;
+        var pct = isFirst ? Math.round(done / LESSONS.length * 100) : 0;
+        var pill = isFirst
+          ? (done >= LESSONS.length ? '<span class="pill good">Complete</span>'
+            : done > 0 ? '<span class="pill good">In progress</span>'
+            : '<span class="pill">Not started</span>')
+          : (i === 1 ? '<span class="pill">Next up</span>' : '<span class="pill warn">Locked</span>');
+        var foot = isFirst
+          ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+            '<div class="row" style="justify-content:space-between"><span class="eyebrow num">' +
+            done + " of " + LESSONS.length + ' lessons</span><a class="btn sm" href="#lesson">' +
+            (done >= LESSONS.length ? "Review" : "Resume") + "</a></div>"
+          : '<div class="row" style="justify-content:space-between"><span class="eyebrow num">' + L.total +
+            ' lessons planned</span><span class="eyebrow">Coming soon</span></div>';
         return '<article class="card level"><div class="num-badge">' + L.n + "</div>" + pill +
-          "<h3>" + L.title + '</h3><p class="eyebrow">' + L.blurb + "</p>" +
-          '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-          '<div class="row" style="justify-content:space-between"><span class="eyebrow num">' +
-          done + " of " + L.total + " lessons</span>" + action + "</div></article>";
+          "<h3>" + L.title + '</h3><p class="eyebrow">' + L.blurb + "</p>" + foot + "</article>";
       }).join("");
     }
 
@@ -383,7 +603,7 @@
         if (done) {
           inner += '<div class="meta"><span>Lesson ' + L.n + '</span><span class="pill good">Done</span></div>';
         } else {
-          inner += '<div class="bar"><i style="width:' + Math.round(((state.lessonStep[L.id] || 0) / 3) * 100) + '%"></i></div>';
+          inner += '<div class="bar"><i style="width:' + Math.round(clamp(state.lessonStep[L.id] || 0, 0, 6) / 6 * 100) + '%"></i></div>';
         }
         return '<a class="card thumb" href="#lesson" data-lesson="' + L.id + '"' +
           (state.currentLesson === L.id ? ' style="border-color:var(--accent)"' : "") + ">" + inner + "</a>";
@@ -391,20 +611,47 @@
     }
   }
 
+  function parseDur(s) { var p = String(s || "0:00").split(":"); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+  function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ":" + pad2(sec % 60); }
+
   /* --- Lesson: driven by whichever lesson is open --- */
   function renderLesson() {
     var id = state.currentLesson || "u2l3";
     var L = LESSONS.filter(function (x) { return x.id === id; })[0] || LESSONS[2];
     state.currentLesson = L.id;
-    var step = state.lessonStep[L.id] || 0;
+    var done = state.lessonsDone.indexOf(L.id) >= 0;
+    /* A finished lesson stores step 6. Clamp the display to the final step so
+       reopening it reads "Step 6 of 6", never "Step 7 of 6". */
+    var step = clamp(Math.floor(state.lessonStep[L.id] || 0), 0, 5);
 
     $("#lessonEyebrow").innerHTML = '<a href="#learn" style="color:var(--accent);font-weight:700">Beginner</a> · Unit ' +
       L.unit + " · Lesson " + L.n;
     $("#lessonTitle").textContent = L.title;
     $("#lessonDur").textContent = L.dur.split(":")[0] + " min";
+    var xpChip = $("#lessonXp");
+    if (xpChip) xpChip.textContent = done ? "Review" : "+60 XP";
 
+    /* The sign on screen, the caption, and the playback position all follow the step */
+    var pkey = L.vocab[Math.min(step, L.vocab.length - 1)];
+    var primary = WORDS[pkey];
     var art = $("#playerArt");
-    if (art) art.innerHTML = sig(L.shape);
+    if (art) art.innerHTML = sig(primary.shape);
+
+    var cap = $("#playerCap");
+    if (cap) {
+      cap.textContent = primary.label.toUpperCase() + " · sign with your dominant hand";
+      cap.hidden = !state.captions;
+    }
+    var total = parseDur(L.dur), elapsed = Math.round(total * step / 6), frac = Math.round(step / 6 * 100);
+    var pEl = $("#playerElapsed"), dEl = $("#playerDur"), pBar = $("#playerBar");
+    if (pEl) pEl.textContent = fmtDur(elapsed);
+    if (dEl) dEl.textContent = fmtDur(total);
+    if (pBar) {
+      pBar.style.width = frac + "%";
+      var pb = pBar.parentNode;
+      pb.setAttribute("aria-valuenow", frac);
+      pb.setAttribute("aria-valuetext", fmtDur(elapsed) + " of " + fmtDur(total));
+    }
 
     /* Vocabulary strip */
     var vh = $("#vocab");
@@ -418,20 +665,20 @@
       $("#vocabCount").textContent = Math.min(step + 1, L.vocab.length) + " of " + L.vocab.length + " watched";
     }
 
-    /* Step meter */
+    /* Step meter: two steps each of Watch, Copy, Quiz */
     var segs = $("#segs");
     if (segs) {
       segs.innerHTML = [0, 1, 2, 3, 4, 5].map(function (i) {
-        return '<i class="' + (i < step ? "d" : i === step ? "c" : "") + '"></i>';
+        return '<i class="' + (i < step || done ? "d" : i === step ? "c" : "") + '"></i>';
       }).join("");
       $("#stepLabel").textContent = "Step " + (step + 1) + " of 6";
-      $("#stepPill").textContent = STEPS[Math.min(step, 2)];
-      segs.setAttribute("aria-label", "Lesson progress: step " + (step + 1) + " of 6");
+      $("#stepPill").textContent = done ? "Done" : STEPS[Math.min(Math.floor(step / 2), 2)];
+      segs.setAttribute("aria-label", "Lesson progress: step " + (step + 1) + " of 6" + (done ? ", completed" : ""));
     }
+    var nextBtn = $("#nextStep");
+    if (nextBtn) nextBtn.textContent = done ? "Finish review" : (step === 5 ? "Finish lesson" : "Next step");
 
     /* How-to steps, written from the sign's real description */
-    var pkey = L.vocab[Math.min(step, L.vocab.length - 1)];
-    var primary = WORDS[pkey];
     $("#howToTitle").textContent = "How to sign " + primary.label.toUpperCase();
     $("#stepsList").innerHTML = splitHow(primary.how).map(function (s) {
       return "<li><div><b>" + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></div></li>";
@@ -461,12 +708,18 @@
     }).join("");
   }
 
-  /* Turn one sentence of description into three numbered steps */
+  /* Turn one sentence of description into its real steps. Splits only where
+     the description itself says what happens next ("then"), and never pads
+     with filler: a one-clause sign is a single step. */
   function splitHow(text) {
-    var parts = text.replace(/\.$/, "").split(/,\s*|\s+and\s+/);
-    if (parts.length < 3) parts = [text.replace(/\.$/, ""), "Keep your movements deliberate", "Repeat once slowly"];
-    return parts.slice(0, 3).map(function (p, i) {
-      var titles = ["Start in position", "Add the movement", "Finish cleanly"];
+    var clean = String(text).replace(/\.$/, "").trim();
+    var parts = clean.split(/\s*,?\s+then\s+/i).map(function (p) { return p.trim(); }).filter(Boolean);
+    if (parts.length > 3) parts = parts.slice(0, 2).concat([parts.slice(2).join(" then ")]);
+    if (!parts.length) return [];
+    var titles = parts.length === 1 ? ["Form the sign"]
+      : parts.length === 2 ? ["Start in position", "Add the movement"]
+      : ["Start in position", "Add the movement", "Finish cleanly"];
+    return parts.map(function (p, i) {
       return [titles[i], p.charAt(0).toUpperCase() + p.slice(1) + "."];
     });
   }
@@ -552,13 +805,25 @@
   /* --- Progress --- */
   function renderProgress() {
     var mins = weekMinutes();
-    var labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    var labels = weekLabels();
     var max = Math.max.apply(null, mins.concat([1]));
 
+    /* Header range reflects the real last seven days */
+    var rangeEl = $("#progressRange");
+    if (rangeEl) {
+      var a = dayFromKey(today(-6)), b = dayFromKey(today(0));
+      var sameMonth = a.getMonth() === b.getMonth();
+      rangeEl.textContent = a.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " – " +
+        b.toLocaleDateString("en-US", sameMonth ? { day: "numeric" } : { month: "short", day: "numeric" });
+    }
+
+    var streakNote = state.streak === 0 ? "Sign today to start one"
+      : state.streak > state.bestStreak ? "New personal best"
+      : state.streak === state.bestStreak ? "Personal best" : "Best " + state.bestStreak + " days";
     var kpis = [
-      ["i-bolt", "var(--accent)", "XP this week", fmt(weekXp()), "+ live from your practice"],
-      ["i-flame", "#F08A24", "Current streak", state.streak + " days", state.streak >= state.bestStreak ? "Personal best" : "Best " + state.bestStreak],
-      ["i-globe", "var(--accent)", "Signs learned", fmt(state.signsLearned), state.letters.length + " letters · " + state.words.length + " words"],
+      ["i-bolt", "var(--accent)", "XP this week", fmt(weekXp()), "Live from your last 7 days"],
+      ["i-flame", "#F08A24", "Current streak", state.streak + (state.streak === 1 ? " day" : " days"), streakNote],
+      ["i-globe", "var(--accent)", "Signs learned", fmt(learnedCount()), plural(state.letters.length, "letter") + " · " + plural(state.words.length, "word")],
       ["i-clock", "var(--accent)", "Time practiced", totalPractice(), "Goal " + state.dailyGoal + " min a day"]
     ];
     $("#kpis").innerHTML = kpis.map(function (k) {
@@ -604,8 +869,8 @@
   function renderAchievements() {
     var defs = [
       { id: "streak14", cls: "m1", ic: "i-flame", name: "Two weeks strong", when: function () { return state.streak >= 14; }, note: function () { return state.streak + " day streak"; } },
-      { id: "signs100", cls: "m3", ic: "i-star", name: "First 100 signs", when: function () { return state.signsLearned >= 100; }, note: function () { return fmt(state.signsLearned) + " signs"; } },
-      { id: "perfect", cls: "m4", ic: "i-check", name: "Perfect lesson", when: function () { return state.perfectQuiz; }, note: function () { return state.perfectQuiz ? "No mistakes" : "Score a flawless quiz"; } },
+      { id: "signs20", cls: "m3", ic: "i-star", name: "Twenty signs", when: function () { return learnedCount() >= 20; }, note: function () { return Math.min(learnedCount(), 20) + " of 20 signs"; } },
+      { id: "perfect", cls: "m4", ic: "i-check", name: "Perfect lesson", when: function () { return !!state.perfectQuiz; }, note: function () { return state.perfectQuiz ? "No mistakes" : "Score a flawless quiz"; } },
       { id: "night", cls: "m2", ic: "i-bolt", name: "Night signer", when: function () { return (state.nightSessions || 0) >= 5; }, note: function () { return (state.nightSessions || 0) + " of 5 late sessions"; } },
       { id: "alpha", cls: "", ic: "i-trophy", name: "Alphabet master", when: function () { return state.letters.length >= 26; }, note: function () { return state.letters.length + " of 26 letters"; } },
       { id: "month", cls: "", ic: "i-globe", name: "Month of signing", when: function () { return state.bestStreak >= 30; }, note: function () { return state.bestStreak + " of 30 days"; } }
@@ -613,7 +878,7 @@
     var host = $("#achievements");
     if (!host) return;
     var earned = defs.filter(function (d) { return d.when(); }).length;
-    $("#achCount").textContent = earned + " of 24 earned";
+    $("#achCount").textContent = earned + " of " + defs.length + " earned";
     host.innerHTML = defs.map(function (d) {
       var got = d.when();
       return '<article class="card ach' + (got ? "" : " locked") + '"><div class="medal ' +
@@ -623,8 +888,18 @@
 
   /* --- Home --- */
   function renderHome() {
-    var labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    var labels = weekLabels();
     var mins = weekMinutes();
+    var now = new Date();
+
+    var dateEl = $("#homeDate");
+    if (dateEl) dateEl.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    var greetEl = $("#homeGreet");
+    if (greetEl) {
+      var hh = now.getHours();
+      greetEl.textContent = (hh < 12 ? "Good morning" : hh < 18 ? "Good afternoon" : "Good evening") + ", " + state.name;
+    }
+
     var wh = $("#weekStrip");
     if (wh) {
       wh.innerHTML = labels.map(function (l, i) {
@@ -632,36 +907,64 @@
         return "<div>" + l + '<i class="' + (on ? "d" : i === 6 ? "t" : "") + '">' +
           (on ? '<svg viewBox="0 0 24 24"><use href="#i-check"/></svg>' : "") + "</i></div>";
       }).join("");
+      wh.setAttribute("aria-label", "Last seven days of practice: " +
+        labels.map(function (lb, i) { return lb + (mins[i] > 0 ? " practiced" : " rest"); }).join(", "));
     }
+
+    var big = $("#streakBig");
+    if (big) big.textContent = state.streak === 0 ? "No streak yet" : state.streak + " day streak";
 
     var st = $("#streakCopy");
     if (st) {
       var doneToday = todayMinutes() > 0;
-      st.textContent = doneToday
+      var next = state.streak + 1;
+      if (state.streak === 0) st.textContent = doneToday ? "Streak started — nice work today." : "Sign today to start a streak.";
+      else if (doneToday) st.textContent = state.streak >= state.bestStreak
         ? "Your longest yet. Signed today — keep it going."
-        : "Your longest yet. Sign today to make it " + (state.streak + 1) + ".";
+        : "Signed today — keep it going. Best: " + state.bestStreak + " days.";
+      else st.textContent = state.streak >= state.bestStreak
+        ? "Your longest yet. Sign today to make it " + next + "."
+        : "Sign today to make it " + next + ". Best: " + state.bestStreak + " days.";
     }
 
-    /* Daily challenge: three questions, generated on demand */
+    /* Daily challenge: three questions plus a 25 XP bonus, once a day.
+       Every bit of the button is re-derived from state, so Reset restores it. */
     var ch = $("#challengeCount");
-    if (ch) ch.textContent = state.challengeDone ? "Completed · +25 XP earned" : "3 questions · +25 XP";
-    if (state.challengeDone) {
-      var btn = $("#challengeBtn");
-      if (btn) { btn.textContent = "Come back tomorrow"; btn.removeAttribute("href"); btn.style.opacity = ".6"; }
+    if (ch) ch.textContent = state.challengeDone ? "Completed today · +25 XP bonus earned" : "3 questions · +25 XP bonus";
+    var btn = $("#challengeBtn");
+    if (btn) {
+      if (state.challengeDone) {
+        btn.textContent = "Come back tomorrow";
+        btn.removeAttribute("href");
+        btn.setAttribute("aria-disabled", "true");
+        btn.style.opacity = ".6";
+      } else {
+        btn.textContent = "Take the challenge";
+        btn.setAttribute("href", "#practice");
+        btn.removeAttribute("aria-disabled");
+        btn.style.opacity = "";
+      }
+    }
+    var reset = $("#challengeReset");
+    if (reset) {
+      var end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+      var left = Math.max(0, end - now);
+      var hrs = Math.floor(left / 3600000), mnt = Math.floor((left % 3600000) / 60000);
+      reset.textContent = "Resets in " + (hrs > 0 ? hrs + "h " + mnt + "m" : mnt + "m");
     }
 
     syncChrome();
   }
 
   function renderProfile() {
-    $("#profName").textContent = state.name + " " + (state.lastName || "Reyes");
+    $("#profName").textContent = [state.name, state.lastName].filter(Boolean).join(" ") || state.name;
     $("#profSub").textContent = "Learning since September 2026 · Level " + levelFor(state.xp);
     $("#profAv").textContent = state.initials;
 
     var stats = [
       ["Total XP", fmt(state.xp)],
       ["Longest streak", state.bestStreak + " days"],
-      ["Signs learned", fmt(state.signsLearned)],
+      ["Signs learned", fmt(learnedCount())],
       ["Lessons done", state.lessonsDone.length]
     ];
     $("#profStats").innerHTML = stats.map(function (s) {
@@ -674,6 +977,20 @@
     $("#capTog").classList.toggle("on", !!state.captions);
     $("#themeTog").classList.toggle("on", isDark());
 
+    /* Mini achievements mirror the real Progress achievements */
+    var ma = $("#miniAch");
+    if (ma) {
+      var picks = [
+        { got: state.streak >= 14, cls: "m1", ic: "i-flame", name: "Two weeks" },
+        { got: learnedCount() >= 20, cls: "m3", ic: "i-star", name: "Twenty signs" },
+        { got: !!state.perfectQuiz, cls: "m4", ic: "i-check", name: "Flawless" }
+      ];
+      ma.innerHTML = picks.map(function (a) {
+        return '<div class="ach' + (a.got ? "" : " locked") + '" style="padding:6px"><div class="medal ' + (a.got ? a.cls : "") +
+          '" style="width:54px;height:54px">' + icon(a.ic) + "</div><b>" + a.name + "</b></div>";
+      }).join("");
+    }
+
     $("#miniLessons").textContent = state.lessonsDone.length;
     $("#miniXp").textContent = fmt(weekXp());
     $("#miniSigns").textContent = state.letters.length + state.words.length;
@@ -685,7 +1002,17 @@
 
   var quiz = null;
 
-  /* Build a set of questions from what the learner actually knows. */
+  /* How many questions a practice run gets: enough variety from what is known
+     plus the frontier items, never longer than the requested count. */
+  function practiceCount() {
+    var ask = state.letters.length + state.words.length + (frontierLetter() ? 1 : 0) + (frontierWord() ? 1 : 0);
+    return Math.min(10, Math.max(3, ask * 2));
+  }
+
+  /* Build a set of questions from what the learner knows PLUS the next letter
+     and next word to learn. Answering a frontier item correctly is what
+     unlocks the next one. Distractor options come from the full sign set, so a
+     short known-list still gives four choices. */
   function buildQuiz(count, source) {
     /* Hearts refill on a new day, and one comes back per correct answer.
        Running dry never blocks practice — it just costs you the bonus. */
@@ -694,24 +1021,32 @@
       state.lastHeartDay = today(0);
     }
 
-    var pool = [];
-    state.letters.forEach(function (l) { pool.push({ key: l, type: "letter" }); });
-    state.words.forEach(function (w) { pool.push({ key: w, type: "word" }); });
-    if (pool.length < 4) return null;
+    var ask = [];
+    state.letters.forEach(function (l) { ask.push({ key: l, type: "letter" }); });
+    state.words.forEach(function (w) { ask.push({ key: w, type: "word" }); });
+    var fl = frontierLetter(), fw = frontierWord();
+    if (fl) ask.push({ key: fl, type: "letter" });
+    if (fw) ask.push({ key: fw, type: "word" });
+    if (!ask.length) return null;
 
+    var all = [];
+    ALPHA.forEach(function (l) { all.push({ key: l, type: "letter" }); });
+    WORD_ORDER.forEach(function (w) { all.push({ key: w, type: "word" }); });
+
+    var n = Math.min(count, Math.max(3, ask.length * 2));
     var qs = [], seen = {};
-    for (var i = 0; i < count; i++) {
+    for (var i = 0; i < n; i++) {
       var pick, guard = 0;
-      do { pick = pool[Math.floor(Math.random() * pool.length)]; guard++; }
-      while (seen[pick.key] && guard < 30);
+      do { pick = ask[Math.floor(Math.random() * ask.length)]; guard++; }
+      while (seen[pick.key] && guard < 60);
       seen[pick.key] = 1;
-      qs.push(makeQuestion(pick, pool));
+      qs.push(makeQuestion(pick, all));
     }
     return { questions: qs, i: 0, correct: 0, hearts: state.hearts, source: source || "practice" };
   }
 
-  function makeQuestion(pick, pool) {
-    var others = shuffle(pool.filter(function (p) { return p.key !== pick.key; })).slice(0, 3);
+  function makeQuestion(pick, all) {
+    var others = shuffle(all.filter(function (p) { return p.key !== pick.key; })).slice(0, 3);
     var options = shuffle([pick].concat(others));
 
     /* Two shapes of question so it is not repetitive:
@@ -738,22 +1073,35 @@
     return a;
   }
 
+  function setQuizProgress(pct, now, text) {
+    var bar = $("#quizProgress");
+    if (!bar) return;
+    bar.style.width = pct + "%";
+    var pb = bar.parentNode;
+    pb.setAttribute("aria-valuenow", now);
+    pb.setAttribute("aria-valuetext", text);
+  }
+
   function renderQuiz() {
     var host = $("#quizArea");
     if (!host) return;
 
-    if (!quiz) { host.innerHTML = quizIdle(); return; }
+    if (!quiz) {
+      host.innerHTML = quizIdle();
+      $("#quizEyebrow").textContent = "Mixed review · letters and words";
+      setQuizProgress(0, 0, "Not started");
+      paintHearts(state.hearts);
+      return;
+    }
 
     if (quiz.i >= quiz.questions.length) { renderQuizResult(); return; }
 
     var q = quiz.questions[quiz.i];
     var pct = Math.round(quiz.i / quiz.questions.length * 100);
-    $("#quizProgress").style.width = pct + "%";
-    var pbar = $("#quizProgress").parentNode;
-    pbar.setAttribute("aria-valuenow", pct);
-    pbar.setAttribute("aria-valuetext", quiz.i + " of " + quiz.questions.length + " answered");
-    $("#quizEyebrow").textContent = "Question " + (quiz.i + 1) + " of " + quiz.questions.length;
-    $("#hearts").innerHTML = heartRow(quiz.hearts);
+    setQuizProgress(pct, pct, quiz.i + " of " + quiz.questions.length + " answered");
+    $("#quizEyebrow").textContent = (quiz.source === "challenge" ? "Daily challenge" : "Mixed review") +
+      " · Question " + (quiz.i + 1) + " of " + quiz.questions.length;
+    paintHearts(quiz.hearts);
 
     var shapeOf = function (key) { return SIGNS[key] ? SIGNS[key].shape : WORDS[key].shape; };
     var labelOf = function (key) { return SIGNS[key] ? key : WORDS[key].label; };
@@ -772,10 +1120,19 @@
             (q.showSign ? "Look at the hand, then choose." : "Read it, then find the sign.") + "</p></div>" +
         "</div>" +
         '<div class="choices" id="choices">' + q.options.map(function (o, i) {
-          var label = q.showSign ? labelOf(o.key) : labelOf(o.key);
-          return '<button class="choice" data-i="' + i + '" type="button"><span class="k">' +
-            "ABCD"[i] + "</span>" + esc(label) +
-            '<svg class="ic st"><use href="#i-check"/></svg></button>';
+          var inner;
+          if (q.showSign) {
+            /* prompt shows the sign → choices are the words/letters */
+            inner = '<span class="k">' + "ABCD"[i] + "</span>" + esc(labelOf(o.key));
+          } else {
+            /* prompt shows the word/letter → choices are the signs */
+            var isL = o.type === "letter";
+            inner = '<span class="k">' + "ABCD"[i] + '</span>' +
+              '<span class="tile-art choice-art">' + sig(shapeOf(o.key), "", isL ? o.key : "") + "</span>" +
+              '<span class="sr">' + esc(isL ? "Sign for the letter " + o.key : "Sign for " + WORDS[o.key].label) + "</span>";
+          }
+          return '<button class="choice" data-i="' + i + '" type="button">' + inner +
+            '<svg class="ic st" aria-hidden="true"><use href="#i-check"/></svg></button>';
         }).join("") + "</div>" +
         '<div id="feedback"></div>' +
       "</article>";
@@ -788,18 +1145,28 @@
   }
 
   function quizIdle() {
+    var n = practiceCount();
+    var extra = [];
+    var fl = frontierLetter(), fw = frontierWord();
+    if (fl) extra.push(fl);
+    if (fw) extra.push(WORDS[fw].label);
+    var known = state.letters.length + state.words.length;
+    var text = known === 0
+      ? n + " questions to get you started — meet " + extra.join(" and ") + ", then unlock more as you go."
+      : n + " questions from what you know (" + plural(state.letters.length, "letter") + ", " +
+        plural(state.words.length, "word") + ")" +
+        (extra.length ? ", plus " + extra.join(" and ") + " to unlock next." : ".");
     return '<article class="card q" style="text-align:center">' +
       '<div class="tile-art t1" style="width:130px;margin:0 auto 18px">' + sig("HELLO") + "</div>" +
       '<h2>Ready when you are</h2>' +
-      '<p class="eyebrow" style="margin:8px 0 20px">Ten questions drawn from the ' +
-      state.letters.length + " letters and " + state.words.length + " words you know.</p>" +
+      '<p class="eyebrow" style="margin:8px 0 20px">' + esc(text) + "</p>" +
       '<button class="btn" id="startQuiz" type="button">Start practice</button></article>';
   }
 
   function heartRow(n) {
     var out = "";
     for (var i = 0; i < state.maxHearts; i++) {
-      out += '<svg class="ic" style="width:20px;height:20px;stroke:' +
+      out += '<svg class="ic" aria-hidden="true" style="width:20px;height:20px;stroke:' +
         (i < n ? "#FF7D90" : "var(--line)") + ';fill:' + (i < n ? "#FF7D90" : "none") + '"><use href="#i-flame"/></svg>';
     }
     return out;
@@ -835,6 +1202,7 @@
     var q = quiz.questions[quiz.i];
     var host = $("#quizArea");
     var right = chosen === q.answerIndex;
+    q.correct = right;
 
     host.dataset.locked = "1";
     $$("#choices .choice").forEach(function (b, i) {
@@ -851,8 +1219,8 @@
     }
 
     var good = right
-      ? "Correct. " + describe(q.answerKey) + "."
-      : "Not quite — that was " + optionLabel(q, q.answerIndex) + ". " + describe(q.answerKey) + ".";
+      ? "Correct. " + cap(describe(q.answerKey)) + "."
+      : "Not quite — that was " + optionLabel(q, q.answerIndex) + ". " + cap(describe(q.answerKey)) + ".";
 
     $("#feedback").innerHTML =
       (right ? "" : mistakePanel(q, chosen)) +
@@ -875,34 +1243,38 @@
 
   function describe(key) {
     var s = SIGNS[key];
-    if (s) return key + " is " + s.how.replace(/\.$/, "").toLowerCase();
-    return WORDS[key].label + " — " + WORDS[key].how.replace(/\.$/, "").toLowerCase();
+    return trimDot(s ? s.how : WORDS[key].how);
   }
 
   function finishQuiz() {
     var perfect = quiz.correct === quiz.questions.length;
-    var gained = quiz.correct * 10 + (perfect ? 20 : 0);
+    var isChallenge = quiz.source === "challenge";
+    var gained = quiz.correct * 10 + (perfect ? 20 : 0) + (isChallenge ? 25 : 0);
 
     state.hearts = quiz.hearts;
     if (perfect) state.perfectQuiz = true;
 
-    /* Answering a fingerspelling question correctly teaches that letter. */
-    var newSigns = 0;
+    /* Only a correctly answered question teaches its sign. A quiz asks about
+       at most one unknown letter and one unknown word (the frontier items), so
+       adding them here is exactly what unlocks the next tile. */
+    var learned = [];
     quiz.questions.forEach(function (q) {
+      if (!q.correct) return;
       if (q.kind === "letter" && state.letters.indexOf(q.answerKey) < 0) {
         state.letters.push(q.answerKey);
-        newSigns++;
+        learned.push(q.answerKey);
       } else if (q.kind === "word" && state.words.indexOf(q.answerKey) < 0) {
         state.words.push(q.answerKey);
-        newSigns++;
+        learned.push(WORDS[q.answerKey].label);
       }
     });
     state.letters.sort();
-    state.signsLearned += newSigns;
+    quiz.learned = learned;
+    quiz.gained = gained;
 
-    if (quiz.source === "challenge") state.challengeDone = true;
+    if (isChallenge) state.challengeDone = true;
 
-    award(gained, 6);
+    award(gained, isChallenge ? 3 : 6);
     save();
     renderQuizResult();
     renderAlpha();
@@ -912,32 +1284,37 @@
     var host = $("#quizArea");
     var total = quiz.questions.length;
     var pct = Math.round(quiz.correct / total * 100);
-    var refilled = quiz.hearts < state.maxHearts;
+    var learned = quiz.learned || [];
+    var notes = [];
+    if (quiz.correct === total) notes.push("includes +20 perfect bonus");
+    if (quiz.source === "challenge") notes.push("includes +25 challenge bonus");
 
     host.innerHTML =
       '<article class="card q" style="text-align:center">' +
-        '<div class="ring" style="--p:' + pct + ';width:130px;height:130px;margin:0 auto 20px">' +
+        '<div class="ring" role="img" aria-label="Score: ' + pct + ' percent" style="--p:' + pct + ';width:130px;height:130px;margin:0 auto 20px">' +
           '<span style="width:104px;height:104px;font-size:26px">' + pct + "%</span></div>" +
         "<h2>" + (pct === 100 ? "Flawless!" : pct >= 70 ? "Nicely done" : "Keep practicing") + "</h2>" +
         '<p class="eyebrow" style="margin:8px 0 6px">You got ' + quiz.correct + " of " + total + " right</p>" +
-        '<p class="eyebrow" style="margin-bottom:20px">+' + (quiz.correct * 10) + " XP" +
-          (quiz.correct === total ? " · +20 perfect bonus" : "") + "</p>" +
-        '<div class="row" style="justify-content:center;gap:10px">' +
+        '<p class="eyebrow" style="margin-bottom:6px">+' + quiz.gained + " XP" +
+          (notes.length ? " · " + notes.join(" · ") : "") + "</p>" +
+        (learned.length
+          ? '<p class="eyebrow" style="margin-bottom:6px">New signs unlocked: <b>' + esc(learned.join(", ")) + "</b></p>"
+          : "") +
+        '<div class="row" style="justify-content:center;gap:10px;margin-top:16px">' +
           '<button class="btn" id="againBtn" type="button">Practice again</button>' +
           '<a class="btn ghost" href="#learn">Back to Learn</a></div>' +
       "</article>";
 
-    $("#quizProgress").style.width = "100%";
-    var pb = $("#quizProgress").parentNode;
-    pb.setAttribute("aria-valuenow", 100);
-    pb.setAttribute("aria-valuetext", quiz.correct + " of " + total + " correct");
+    setQuizProgress(100, 100, quiz.correct + " of " + total + " correct");
+    $("#quizEyebrow").textContent = (quiz.source === "challenge" ? "Daily challenge" : "Mixed review") + " · Results";
+    paintHearts(state.hearts);
     $("#againBtn").onclick = function () { startQuiz("practice"); };
     quiz = null;
   }
 
   function startQuiz(source) {
-    quiz = buildQuiz(10, source);
-    if (!quiz) { toast("Learn a few more signs first"); return; }
+    quiz = buildQuiz(source === "challenge" ? 3 : 10, source);
+    if (!quiz) { toast("No signs available yet"); return; }
     renderQuiz();
   }
 
@@ -981,7 +1358,7 @@
     var labels = shuffle(letters.map(function (l) { return { k: l, label: l }; }));
 
     var cells = [];
-    tiles.forEach(function (t, i) { cells.push({ side: "sign", k: t.k, html: sig(t.shape) }); });
+    tiles.forEach(function (t, i) { cells.push({ side: "sign", k: t.k, html: sig(t.shape, "", t.k) }); });
     labels.forEach(function (l) { cells.push({ side: "label", k: l.k, html: "<b>" + l.label + "</b>" }); });
     cells = shuffle(cells);
 
@@ -991,7 +1368,8 @@
         ? '<div class="tile-art t1" style="width:44px;border-radius:10px">' + c.html + "</div>"
         : c.html;
       return '<button class="mt' + (c.side === "sign" ? "" : " txt") + '" data-i="' + i + '" data-k="' + c.k +
-        '" type="button">' + inner + "</button>";
+        '" type="button" aria-label="' + (c.side === "sign" ? "Sign for the letter " + c.k : "Letter " + c.k) + '">' +
+        inner + "</button>";
     }).join("");
 
     host.onclick = function (e) {
@@ -1049,6 +1427,7 @@
     var names = ["home", "learn", "lesson", "practice", "progress", "profile"];
     var h = (location.hash || "#home").slice(1);
     if (names.indexOf(h) < 0) h = "home";
+    closeSheet();
 
     $$(".view").forEach(function (v) { v.classList.toggle("on", v.id === "v-" + h); });
     $$(".nav a,.bnav a").forEach(function (a) {
@@ -1062,8 +1441,34 @@
     if (h === "progress") renderProgress();
     if (h === "profile") renderProfile();
     if (h === "home") renderHome();
+    syncChrome();
 
     window.scrollTo(0, 0);
+  }
+
+  /* Make any element with role="button" respond to Enter and Space. */
+  function clickOnKey(el) {
+    if (!el) return;
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        el.click();
+      }
+    });
+  }
+
+  /* Learn page filters: All shows everything, the others narrow to one group. */
+  function applyLearnFilter(filter) {
+    $$("#v-learn [data-filter]").forEach(function (b) {
+      var on = b.getAttribute("data-filter") === filter;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    $$("#v-learn [data-group]").forEach(function (el) {
+      el.hidden = filter !== "all" && el.getAttribute("data-group") !== filter;
+    });
+    var empty = $("#phrasesEmpty");
+    if (empty) empty.hidden = filter !== "phrases";
   }
 
   function wire() {
@@ -1078,21 +1483,25 @@
       save(); applyTheme();
     };
 
-    /* Captions toggle */
+    /* Captions toggle — also hides/shows the caption on the lesson player */
     var ct = $("#capTog");
     if (ct) ct.onclick = function () {
       state.captions = !state.captions;
       save(); ct.classList.toggle("on", state.captions);
+      var cap = $("#playerCap");
+      if (cap) cap.hidden = !state.captions;
       toast(state.captions ? "Captions on" : "Captions off");
     };
 
-    /* Daily goal + speed cycle through sensible options */
+    /* Daily goal, reminder and default speed cycle through sensible options */
     var goals = [10, 20, 30, 45, 60], speeds = [0.5, 0.75, 1, 1.25];
-    var g = $("#goalRow"), s = $("#speedRow");
+    var reminders = ["7:00 AM", "12:00 PM", "7:30 PM", "9:00 PM"];
+    var g = $("#goalRow"), s = $("#speedRow"), rem = $("#remRow");
     if (g) g.onclick = function () {
       var i = goals.indexOf(state.dailyGoal);
       state.dailyGoal = goals[(i + 1) % goals.length];
       save(); $("#goalVal").innerHTML = state.dailyGoal + " min " + icon("i-chev", "width:16px;height:16px");
+      syncChrome();
       toast("Daily goal: " + state.dailyGoal + " min");
     };
     if (s) s.onclick = function () {
@@ -1101,21 +1510,93 @@
       save(); $("#speedVal").innerHTML = state.speed + "x " + icon("i-chev", "width:16px;height:16px");
       toast("Default speed: " + state.speed + "x");
     };
+    if (rem) rem.onclick = function () {
+      var i = reminders.indexOf(state.reminder);
+      state.reminder = reminders[(i + 1) % reminders.length];
+      save(); $("#remVal").textContent = state.reminder;
+      toast("Daily reminder: " + state.reminder);
+    };
+    clickOnKey(g); clickOnKey(s); clickOnKey(rem);
 
-    /* Reset progress — returns the app to a genuine day one */
-    var rs = $("#resetBtn");
+    /* Edit profile — just the name, kept in local state */
+    var ep = $("#editProfBtn");
+    if (ep) ep.onclick = function () {
+      var name = prompt("What should we call you?", [state.name, state.lastName].filter(Boolean).join(" "));
+      if (name === null) return;
+      name = name.trim().replace(/\s+/g, " ");
+      if (!name) { toast("Name cannot be empty"); return; }
+      var bits = name.split(" ");
+      state.name = bits[0];
+      state.lastName = bits.slice(1).join(" ");
+      state.initials = bits.slice(0, 2).map(function (w) { return w.charAt(0); }).join("").toUpperCase() || "?";
+      save(); renderProfile(); syncChrome();
+      toast("Profile updated");
+    };
+
+    /* Notifications bell — a real status line from today's state */
+    var bell = $("#bellBtn");
+    if (bell) bell.onclick = function () {
+      if (state.challengeDone) toast("Daily challenge done — come back tomorrow");
+      else toast("Daily challenge is ready: 3 questions, +25 XP bonus");
+    };
+
+    /* Reset progress — two-step inline confirm, then back to a genuine day one */
+    var rs = $("#resetBtn"), resetArmed = false, resetTimer = null;
+    function disarmReset() {
+      resetArmed = false;
+      clearTimeout(resetTimer);
+      if (rs) { rs.textContent = "Reset"; rs.classList.remove("danger"); }
+    }
     if (rs) rs.onclick = function () {
-      if (!confirm("Reset all progress? This clears XP, streak, and learned signs.")) return;
+      if (!resetArmed) {
+        resetArmed = true;
+        rs.textContent = "Confirm reset";
+        rs.classList.add("danger");
+        toast("Click again to confirm — this clears all progress");
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(disarmReset, 6000);
+        return;
+      }
+      disarmReset();
       var fresh = seed();
-      fresh.xp = 0; fresh.streak = 0; fresh.bestStreak = 0; fresh.letters = [];
-      fresh.words = []; fresh.lessonsDone = []; fresh.signsLearned = 0;
-      fresh.hearts = fresh.maxHearts; fresh.days = {}; fresh.weeklyXp = [];
-      fresh.challengeDone = false; fresh.perfectQuiz = false;
-      state = fresh; save(); applyTheme();
+      fresh.xp = 0; fresh.streak = 0; fresh.bestStreak = 0;
+      fresh.lastDay = ""; fresh.lastHeartDay = "";
+      fresh.days = {}; fresh.letters = []; fresh.words = [];
+      fresh.lessonsDone = []; fresh.lessonStep = {};
+      fresh.hearts = fresh.maxHearts;
+      fresh.challengeDone = false; fresh.perfectQuiz = false; fresh.nightSessions = 0;
+      /* identity and preferences survive a progress reset */
+      fresh.name = state.name; fresh.lastName = state.lastName; fresh.initials = state.initials;
+      fresh.theme = state.theme; fresh.captions = state.captions;
+      fresh.dailyGoal = state.dailyGoal; fresh.speed = state.speed; fresh.reminder = state.reminder;
+      state = fresh; quiz = null;
+      closeSheet();
+      save(); applyTheme();
       route(); toast("Progress reset");
     };
 
-    /* Lesson picker */
+    /* Learn filters (All / Alphabet / Vocabulary / Phrases) */
+    $$("#v-learn [data-filter]").forEach(function (b) {
+      b.onclick = function () { applyLearnFilter(b.getAttribute("data-filter")); };
+    });
+    applyLearnFilter("all");
+
+    /* Sheet: Escape, backdrop click and a Tab focus trap */
+    var sheet = $("#sheet");
+    if (sheet) {
+      sheet.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { e.preventDefault(); closeSheet(); return; }
+        if (e.key !== "Tab") return;
+        var f = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', sheet)
+          .filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+      sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
+    }
+
     document.addEventListener("click", function (e) {
       var l = e.target.closest("[data-lesson]");
       if (l) { state.currentLesson = l.getAttribute("data-lesson"); save(); }
@@ -1124,23 +1605,36 @@
       if (w) openSign(w.getAttribute("data-word"));
 
       if (e.target.closest("#startQuiz")) startQuiz("practice");
-      if (e.target.closest("#challengeBtn")) { location.hash = "#practice"; startQuiz("challenge"); }
+      if (e.target.closest("#challengeBtn")) {
+        if (state.challengeDone) { toast("Daily challenge complete — come back tomorrow"); return; }
+        if (location.hash !== "#practice") location.hash = "#practice";
+        startQuiz("challenge");
+      }
+      if (e.target.closest("#sheetPractice")) {
+        closeSheet();
+        if (location.hash !== "#practice") location.hash = "#practice";
+        startQuiz("practice");
+      }
 
-      if (e.target.closest("[data-close]")) $("#sheet").hidden = true;
+      if (e.target.closest("[data-close]")) closeSheet();
     });
 
     /* Progress within a lesson */
     var next = $("#nextStep");
     if (next) next.onclick = function () {
       var id = state.currentLesson || "u2l3";
-      var step = (state.lessonStep[id] || 0) + 1;
+      var cur = clamp(Math.floor(state.lessonStep[id] || 0), 0, 5);
+      var step = cur + 1;
       if (step >= 6) {
-        if (state.lessonsDone.indexOf(id) < 0) {
+        var first = state.lessonsDone.indexOf(id) < 0;
+        if (first) {
           state.lessonsDone.push(id);
           award(60, 8);
         }
         state.lessonStep[id] = 6;
-        toast("Lesson complete! +60 XP");
+        save();
+        if (first) toast("Lesson complete! +60 XP");
+        else toast("Lesson review complete");
         location.hash = "#learn";
         return;
       }
@@ -1152,7 +1646,8 @@
     var back = $("#prevStep");
     if (back) back.onclick = function () {
       var id = state.currentLesson || "u2l3";
-      state.lessonStep[id] = Math.max(0, (state.lessonStep[id] || 0) - 1);
+      var cur = clamp(Math.floor(state.lessonStep[id] || 0), 0, 5);
+      state.lessonStep[id] = Math.max(0, cur - 1);
       save(); renderLesson();
     };
 
@@ -1185,6 +1680,7 @@
      ====================================================================== */
 
   function boot() {
+    save(); /* heal a missing, partial or hand-edited saved state */
     applyTheme();
     wire();
     route();
