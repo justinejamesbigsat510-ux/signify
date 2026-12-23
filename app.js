@@ -1035,7 +1035,7 @@
     var title = $("#heroTitle"), copy = $("#heroCopy"), tag = $("#heroTag"),
         btn = $("#heroBtn"), xp = $("#heroXp"), iconUse = $("#heroTagIcon"),
         art = $(".hero .art svg");
-    if (!title || !btn) return;
+    if (!title || !btn || !copy || !tag) return;
     var L = nextLessonToDo();
     if (L) {
       var started = (state.lessonStep[L.id] || 0) > 0;
