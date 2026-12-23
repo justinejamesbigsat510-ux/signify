@@ -414,10 +414,11 @@ svg{display:block}
   .g3.keep{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hero{padding:22px;min-height:0}
   .hero .copy{max-width:100%}
-  .hero h2{font-size:24px;max-width:76%}
-  .hero .art{width:150px;right:-18px;top:-8px;bottom:auto;opacity:.9}
+  .hero h2{font-size:24px;max-width:calc(100% - 26vw)}
+  .hero .art{width:clamp(104px,22vw,140px);right:-10px;top:-4px;bottom:auto;opacity:.88}
   .hero .art2{display:none}
-  .hero .copy p{max-width:78%}
+  .hero .copy p{max-width:74%}
+  .hero .tag{max-width:100%;padding:6px 10px;font-size:12px;line-height:1.2}
   .card{padding:18px;border-radius:22px}
   .q{padding:18px}
   .q .prompt{grid-template-columns:1fr}
@@ -443,8 +444,11 @@ svg{display:block}
   .mcell,.mcell .tile-art{width:86px}
   .hlm .row-it{padding:11px 13px;gap:9px}
   .hlm .k{width:64px;font-size:10px}
+  /* the 720-unit chart is scaled down on phones, so its labels get bigger in
+     SVG units to stay readable on screen */
+  .xpsvg .xl text{font-size:20px}
+  .xpsvg .yl text{font-size:17px}
 }
-
 /* ---------- Fix5: reduced motion, applied once for the whole app ---------- */
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -654,7 +658,7 @@ svg{display:block}
 
     <aside class="grid" style="align-content:start">
       <article class="card">
-        <h3 style="font-size:17px">Lesson progress</h3>
+        <h2 style="font-size:17px">Lesson progress</h2>
         <div class="segs" id="segs" role="img" aria-label="Lesson progress: step 3 of 6"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i></div>
         <div class="row" style="justify-content:space-between"><span class="eyebrow num" id="stepLabel">Step 3 of 6</span><span class="pill" id="stepPill">Watch</span></div>
         <div class="row" style="margin-top:16px;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:600"><span>Watch</span><span>Copy</span><span>Quiz</span></div>
@@ -664,13 +668,13 @@ svg{display:block}
         </div>
       </article>
       <article class="card">
-        <h3 style="font-size:17px" id="howToTitle">How to sign NAME</h3>
+        <h2 style="font-size:17px" id="howToTitle">How to sign NAME</h2>
         <ol class="steps" id="stepsList"></ol>
         <p class="eyebrow" id="lessonTip" style="margin-top:12px"></p>
       </article>
       <article class="card" id="hlmCard">
         <div class="hlm-hd">
-          <h3 style="font-size:17px">What the sign is made of</h3>
+          <h2 style="font-size:17px">What the sign is made of</h2>
           <span class="pill" id="hlmKind">Vocabulary</span>
         </div>
         <p class="eyebrow" style="margin:6px 0 0">Every ASL sign breaks into three parts. Read them in order: shape, then where it happens, then how it travels.</p>
@@ -731,11 +735,11 @@ svg{display:block}
 
   <div class="split" style="margin-top:18px">
     <article class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="font-size:18px">Weekly activity</h3><span class="eyebrow">Minutes per day</span></div>
+      <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="font-size:18px">Weekly activity</h2><span class="eyebrow">Minutes per day</span></div>
       <div class="chart" id="chart" role="img" aria-label="Weekly activity chart showing minutes practiced each day"></div>
     </article>
     <article class="card">
-      <h3 style="font-size:18px" id="lvlTitle">Level 7</h3>
+      <h2 style="font-size:18px" id="lvlTitle">Level 7</h2>
       <p class="eyebrow" id="lvlSub">Fluent Fingers · 2,480 of 2,800 XP</p>
       <div class="row" style="justify-content:center;margin:22px 0"><div class="ring" id="lvlRing" role="img" aria-label="88 percent of the way to level 8" style="--p:88;width:150px;height:150px"><span style="width:122px;height:122px;flex-direction:column;font-size:30px"><b class="num" style="font-family:var(--font-d)">88%</b><small class="eyebrow" style="font-family:var(--font-b)">to level 8</small></span></div></div>
       <div class="row" style="justify-content:space-between"><span class="pill" id="lvlFrom">Level 7</span><span class="pill good" id="lvlTo">Level 8 · Signal Smith</span></div>
@@ -743,16 +747,8 @@ svg{display:block}
   </div>
 
   <article class="card" style="margin-top:18px">
-    <div class="row" style="justify-content:space-between"><h3 style="font-size:18px">XP over 8 weeks</h3><span class="pill good">+42%</span></div>
-    <svg class="xpsvg" viewBox="0 0 720 200" role="img" aria-label="XP growth over eight weeks, rising from 380 to 1,240">
-      <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5145E5" stop-opacity=".35"/><stop offset="1" stop-color="#5145E5" stop-opacity="0"/></linearGradient></defs>
-      <g stroke="var(--line)" stroke-dasharray="4 4"><path d="M44 20H700M44 70H700M44 120H700"/></g>
-      <g><text x="0" y="24">1,200</text><text x="0" y="74">800</text><text x="0" y="124">400</text></g>
-      <path d="M60 128C100 120 130 126 170 110S250 100 290 92 360 84 400 70 480 78 520 56 600 60 640 36 684 28 684 28 L684 150 L60 150Z" fill="url(#ga)"/>
-      <path d="M60 128C100 120 130 126 170 110S250 100 290 92 360 84 400 70 480 78 520 56 600 60 640 36 684 28 684 28" fill="none" stroke="#5145E5" stroke-width="3.5" stroke-linecap="round"/>
-      <circle cx="684" cy="28" r="7" fill="var(--surface)" stroke="#5145E5" stroke-width="3.5"/>
-      <g><text x="48" y="178">Nov 1</text><text x="160" y="178">Nov 8</text><text x="272" y="178">Nov 15</text><text x="384" y="178">Nov 22</text><text x="496" y="178">Nov 29</text><text x="608" y="178">Dec 6</text><text x="650" y="178">Dec 13</text></g>
-    </svg>
+    <div class="row" style="justify-content:space-between"><h2 style="font-size:18px">XP over the last 8 weeks</h2><span class="pill" id="xpPill">This month</span></div>
+    <svg class="xpsvg" id="xpChart" viewBox="0 0 720 200" role="img" aria-label="Weekly XP over the last 8 weeks"></svg>
   </article>
 
   <div class="sec-h"><h2>Achievements</h2><span class="eyebrow num" id="achCount">9 of 24 earned</span></div>
@@ -774,7 +770,7 @@ svg{display:block}
 
   <div class="split" style="margin-top:18px">
     <article class="card">
-      <h3 style="font-size:18px;margin-bottom:6px">Settings</h3>
+      <h2 style="font-size:18px;margin-bottom:6px">Settings</h2>
       <div class="set">
         <div class="it"><span class="ico"><svg class="ic"><use href="#i-moon"/></svg></span><div><b>Dark mode</b><span class="d">Easier on the eyes at night</span></div><button class="tog" id="themeTog" aria-label="Toggle dark mode"></button></div>
         <div class="it" id="remRow" role="button" tabindex="0"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></span><div><b>Daily reminder</b><span class="d">A nudge before your streak ends</span></div><span class="val num" id="remVal">7:30 PM</span></div>
@@ -786,11 +782,11 @@ svg{display:block}
     </article>
     <div class="grid" style="align-content:start">
       <article class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="font-size:18px">Achievements</h3><a class="eyebrow" style="color:var(--accent);font-weight:700" href="#progress">See all</a></div>
+        <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="font-size:18px">Achievements</h2><a class="eyebrow" style="color:var(--accent);font-weight:700" href="#progress">See all</a></div>
         <div class="grid g3 keep" id="miniAch" style="gap:10px"></div>
       </article>
       <article class="card">
-        <h3 style="font-size:18px">This week</h3>
+        <h2 style="font-size:18px">This week</h2>
         <div class="minis"><div class="mini"><b class="num" id="miniLessons">6</b><span>Lessons</span></div><div class="mini"><b class="num" id="miniXp">1,240</b><span>XP</span></div><div class="mini"><b class="num" id="miniSigns">24</b><span>New signs</span></div></div>
       </article>
     </div>

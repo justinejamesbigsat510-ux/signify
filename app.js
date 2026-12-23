@@ -43,6 +43,7 @@
       bestStreak: 14,
       lastDay: today(0),
       lastHeartDay: today(0),
+      joined: today(0),
       days: days,
       letters: letters,
       words: words,
@@ -72,7 +73,9 @@
     var out = {};
     Object.keys(d).forEach(function (k) {
       var v = raw[k], dv = d[k];
-      if (Array.isArray(dv)) out[k] = Array.isArray(v) ? v.slice() : dv;
+      /* A missing or corrupted list means "nothing learned yet", never the
+         seed's demo progress. */
+      if (Array.isArray(dv)) out[k] = Array.isArray(v) ? v.slice() : [];
       else if (isObj(dv)) out[k] = isObj(v) ? v : dv;
       else if (typeof dv === "number") out[k] = (typeof v === "number" && isFinite(v)) ? v : dv;
       else if (typeof dv === "boolean") out[k] = typeof v === "boolean" ? v : dv;
@@ -125,6 +128,8 @@
     }
     out.days = days;
 
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(out.joined) || isNaN(dayFromKey(out.joined).getTime()) ||
+        ymd(dayFromKey(out.joined)) !== out.joined) out.joined = today(0);
     if (["auto", "light", "dark"].indexOf(out.theme) < 0) out.theme = "auto";
     if (!(out.dailyGoal >= 1 && out.dailyGoal <= 600)) out.dailyGoal = d.dailyGoal;
     out.maxHearts = Math.max(1, Math.min(20, Math.floor(out.maxHearts) || 5));
@@ -215,7 +220,12 @@
     "Gesture Guide", "Smooth Signs", "Fluent Fingers", "Signal Smith", "Deaf Discourse",
     "ASL Ace", "Native Hands"];
 
-  function levelName(n) { return LEVEL_NAMES[n] || "ASL Ace"; }
+  /* Past the last named level, keep the top title instead of falling back to
+     a lower one (level 12+ used to drop back to "ASL Ace"). */
+  function levelName(n) {
+    if (n < 1) return LEVEL_NAMES[1];
+    return LEVEL_NAMES[n] || LEVEL_NAMES[LEVEL_NAMES.length - 1];
+  }
 
   function fmt(n) { return Number(n).toLocaleString("en-US"); }
 
@@ -363,7 +373,9 @@
     $$("#xpChip").forEach(function (e) { e.textContent = fmt(state.xp) + " XP"; });
     var av = $("#homeAvatar");
     if (av) av.textContent = state.initials;
-    paintHearts(state.hearts);
+    /* While a quiz is running its own heart count is the live one; state.hearts
+       only catches up when the quiz finishes. */
+    paintHearts(quiz ? quiz.hearts : state.hearts);
 
     var lvl = levelFor(state.xp);
     var into = state.xp % 400;
@@ -489,6 +501,7 @@
      to its close button, closes on Escape or a backdrop click, and returns
      focus to whatever opened it. */
   var lastFocus = null;
+  var bodyOverflowBefore = null;
 
   function setBackgroundInert(on) {
     [".stage", ".side", ".bnav"].forEach(function (sel) {
@@ -503,6 +516,9 @@
     if (!host) return;
     lastFocus = document.activeElement;
     host.hidden = false;
+    /* Lock page scroll behind the modal (wheel and touch included) */
+    bodyOverflowBefore = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     setBackgroundInert(true);
     var first = host.querySelector("[data-close]");
     if (first) first.focus();
@@ -512,6 +528,8 @@
     var host = $("#sheet");
     if (!host || host.hidden) return;
     host.hidden = true;
+    document.body.style.overflow = bodyOverflowBefore || "";
+    bodyOverflowBefore = null;
     setBackgroundInert(false);
     var back = lastFocus;
     lastFocus = null;
@@ -857,7 +875,98 @@
     $("#lvlSub").textContent = levelName(lvl) + " · " + fmt(state.xp) + " of " + fmt((lvl) * 400 + 400) + " XP";
     $("#lvlTitle").textContent = "Level " + lvl;
 
+    renderXpTrend();
     renderAchievements();
+  }
+
+  /* --- XP over the last 8 weeks: rolling 7-day sums taken from state.days --- */
+  function niceCeil(v) {
+    if (!(v > 0)) return 1;
+    var mag = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+    var f = v / mag, steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], n = 10;
+    for (var i = 0; i < steps.length; i++) if (f <= steps[i]) { n = steps[i]; break; }
+    var m = n * mag;
+    if (m >= 2 && Math.abs(m / 2 - Math.round(m / 2)) > 1e-9) m = Math.ceil(m); /* keep the midpoint whole */
+    if (m >= 2 && Math.round(m) % 2 !== 0) m = Math.round(m) + 1;
+    return Math.round(m);
+  }
+
+  function smoothLine(pts, top, base) {
+    var cl = function (y) { return Math.max(top, Math.min(base, y)); };
+    var d = "M" + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = cl(p1[1] + (p2[1] - p0[1]) / 6);
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = cl(p2[1] - (p3[1] - p1[1]) / 6);
+      d += "C" + c1x.toFixed(1) + " " + c1y.toFixed(1) + " " + c2x.toFixed(1) + " " + c2y.toFixed(1) + " " +
+        p2[0].toFixed(1) + " " + p2[1].toFixed(1);
+    }
+    return d;
+  }
+
+  function renderXpTrend() {
+    var svg = $("#xpChart"), pill = $("#xpPill");
+    if (!svg) return;
+
+    var weeks = [], starts = [], total = 0;
+    for (var w = 7; w >= 0; w--) {
+      var sum = 0;
+      for (var d = 0; d < 7; d++) {
+        var day = state.days[today(-(w * 7 + d))];
+        if (day) sum += day.xp || 0;
+      }
+      weeks.push(sum);
+      starts.push(dayFromKey(today(-(w * 7 + 6))));
+      total += sum;
+    }
+
+    var X0 = 70, X1 = 680, TOP = 24, MID = 87, BASE = 150;
+    var step = (X1 - X0) / 7;
+    var max = niceCeil(Math.max.apply(null, weeks));
+    var pts = weeks.map(function (v, i) {
+      return [X0 + i * step, BASE - (v / max) * (BASE - TOP)];
+    });
+
+    var line = smoothLine(pts, TOP, BASE);
+    var area = line + "L" + pts[7][0].toFixed(1) + " " + BASE + "L" + pts[0][0].toFixed(1) + " " + BASE + "Z";
+    var last = pts[7];
+
+    var xlabels = starts.map(function (dt, i) {
+      var lb = dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return '<text x="' + (X0 + i * step).toFixed(1) + '" y="178" text-anchor="middle">' + esc(lb) + "</text>";
+    }).join("");
+
+    svg.innerHTML =
+      '<defs><linearGradient id="xpGrad" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="var(--accent)" stop-opacity=".32"/>' +
+        '<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
+      '<g stroke="var(--line)" stroke-dasharray="4 4"><path d="M' + X0 + " " + TOP + "H" + X1 +
+        "M" + X0 + " " + MID + "H" + X1 + '"/></g>' +
+      '<path d="M' + X0 + " " + BASE + "H" + X1 + '" stroke="var(--line)"/>' +
+      '<g class="yl" text-anchor="end"><text x="' + (X0 - 8) + '" y="' + (TOP + 4) + '">' + fmt(max) + "</text>" +
+        '<text x="' + (X0 - 8) + '" y="' + (MID + 4) + '">' + fmt(max / 2) + "</text>" +
+        '<text x="' + (X0 - 8) + '" y="' + (BASE + 4) + '">0</text></g>' +
+      '<path d="' + area + '" fill="url(#xpGrad)"/>' +
+      '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>' +
+      '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="3.5"/>' +
+      '<g class="xl">' + xlabels + "</g>";
+
+    svg.setAttribute("aria-label", total === 0
+      ? "Weekly XP over the last 8 weeks: no XP recorded yet"
+      : "Weekly XP over the last 8 weeks, week starting " + starts.map(function (dt, i) {
+          return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ": " + fmt(weeks[i]);
+        }).join(", ") + ". Total " + fmt(total) + " XP.");
+
+    if (pill) {
+      var prev = weeks[0] + weeks[1] + weeks[2] + weeks[3];
+      var recent = weeks[4] + weeks[5] + weeks[6] + weeks[7];
+      if (total === 0) { pill.textContent = "No XP yet"; pill.className = "pill"; }
+      else if (prev > 0) {
+        var growth = Math.round((recent - prev) / prev * 100);
+        pill.textContent = (growth < 0 ? "\u2212" : "+") + Math.abs(growth) + "%";
+        pill.className = growth >= 0 ? "pill good" : "pill";
+      } else { pill.textContent = "First month"; pill.className = "pill good"; }
+    }
   }
 
   function totalPractice() {
@@ -930,7 +1039,8 @@
     /* Daily challenge: three questions plus a 25 XP bonus, once a day.
        Every bit of the button is re-derived from state, so Reset restores it. */
     var ch = $("#challengeCount");
-    if (ch) ch.textContent = state.challengeDone ? "Completed today · +25 XP bonus earned" : "3 questions · +25 XP bonus";
+    if (ch) ch.textContent = state.challengeDone ? "Completed today · +25 XP bonus earned"
+      : plural(challengeCount(), "question") + " · +25 XP bonus";
     var btn = $("#challengeBtn");
     if (btn) {
       if (state.challengeDone) {
@@ -958,7 +1068,10 @@
 
   function renderProfile() {
     $("#profName").textContent = [state.name, state.lastName].filter(Boolean).join(" ") || state.name;
-    $("#profSub").textContent = "Learning since September 2026 · Level " + levelFor(state.xp);
+    var joined = dayFromKey(state.joined);
+    var since = isNaN(joined.getTime()) ? "today"
+      : joined.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    $("#profSub").textContent = "Learning since " + since + " · Level " + levelFor(state.xp);
     $("#profAv").textContent = state.initials;
 
     var stats = [
@@ -1002,46 +1115,53 @@
 
   var quiz = null;
 
-  /* How many questions a practice run gets: enough variety from what is known
-     plus the frontier items, never longer than the requested count. */
-  function practiceCount() {
-    var ask = state.letters.length + state.words.length + (frontierLetter() ? 1 : 0) + (frontierWord() ? 1 : 0);
-    return Math.min(10, Math.max(3, ask * 2));
-  }
-
-  /* Build a set of questions from what the learner knows PLUS the next letter
-     and next word to learn. Answering a frontier item correctly is what
-     unlocks the next one. Distractor options come from the full sign set, so a
-     short known-list still gives four choices. */
-  function buildQuiz(count, source) {
-    /* Hearts refill on a new day, and one comes back per correct answer.
-       Running dry never blocks practice — it just costs you the bonus. */
+  /* Hearts refill on a new day, and one comes back per correct answer.
+     Running dry never blocks practice — it just costs you the bonus. */
+  function refillHearts() {
     if (state.lastHeartDay !== today(0)) {
       state.hearts = state.maxHearts;
       state.lastHeartDay = today(0);
     }
+  }
 
+  /* Everything a quiz can ask: what the learner knows PLUS the next letter and
+     next word to learn. Answering a frontier item correctly is what unlocks
+     the next one. */
+  function askPool() {
     var ask = [];
     state.letters.forEach(function (l) { ask.push({ key: l, type: "letter" }); });
     state.words.forEach(function (w) { ask.push({ key: w, type: "word" }); });
     var fl = frontierLetter(), fw = frontierWord();
     if (fl) ask.push({ key: fl, type: "letter" });
     if (fw) ask.push({ key: fw, type: "word" });
+    return ask;
+  }
+
+  /* How many questions a practice run gets. Never more than the pool of
+     distinct items, so a question is never repeated inside one quiz (the very
+     first run after a reset is two items, so it is two questions). */
+  function practiceCount() {
+    return Math.min(10, Math.max(1, askPool().length));
+  }
+  /* The daily challenge is three questions, or fewer on a brand-new account
+     whose pool is still smaller than that. */
+  function challengeCount() {
+    return Math.min(3, Math.max(1, askPool().length));
+  }
+
+  /* Build a set of questions from the pool above. Distractor options come from
+     the full sign set, so a short known-list still gives four choices. */
+  function buildQuiz(count, source) {
+    refillHearts();
+    var ask = shuffle(askPool());
     if (!ask.length) return null;
 
     var all = [];
     ALPHA.forEach(function (l) { all.push({ key: l, type: "letter" }); });
     WORD_ORDER.forEach(function (w) { all.push({ key: w, type: "word" }); });
 
-    var n = Math.min(count, Math.max(3, ask.length * 2));
-    var qs = [], seen = {};
-    for (var i = 0; i < n; i++) {
-      var pick, guard = 0;
-      do { pick = ask[Math.floor(Math.random() * ask.length)]; guard++; }
-      while (seen[pick.key] && guard < 60);
-      seen[pick.key] = 1;
-      qs.push(makeQuestion(pick, all));
-    }
+    var n = Math.min(count, ask.length);
+    var qs = ask.slice(0, n).map(function (pick) { return makeQuestion(pick, all); });
     return { questions: qs, i: 0, correct: 0, hearts: state.hearts, source: source || "practice" };
   }
 
@@ -1087,6 +1207,7 @@
     if (!host) return;
 
     if (!quiz) {
+      refillHearts(); /* morning refill shows up as soon as Practice is opened */
       host.innerHTML = quizIdle();
       $("#quizEyebrow").textContent = "Mixed review · letters and words";
       setQuizProgress(0, 0, "Not started");
@@ -1537,7 +1658,7 @@
     var bell = $("#bellBtn");
     if (bell) bell.onclick = function () {
       if (state.challengeDone) toast("Daily challenge done — come back tomorrow");
-      else toast("Daily challenge is ready: 3 questions, +25 XP bonus");
+      else toast("Daily challenge is ready: " + plural(challengeCount(), "question") + ", +25 XP bonus");
     };
 
     /* Reset progress — two-step inline confirm, then back to a genuine day one */
