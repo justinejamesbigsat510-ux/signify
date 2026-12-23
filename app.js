@@ -424,7 +424,7 @@
     /* Sidebar "In progress" shortcut follows the lesson you last opened */
     var sll = $("#sideLessonLink");
     if (sll) {
-      var curL = LESSONS.filter(function (x) { return x.id === (state.currentLesson || "u2l3"); })[0] || LESSONS[2];
+      var curL = activeLesson();
       sll.setAttribute("aria-label", "Continue lesson: " + curL.title);
       var slt = $("#sideLesson");
       if (slt) slt.textContent = curL.title;
@@ -644,13 +644,30 @@
     return LESSONS.length > 0 && LESSONS.every(function (L) { return state.lessonsDone.indexOf(L.id) >= 0; });
   }
 
+  /* The next lesson still to do, in course order (null when all are done). */
+  function nextLessonToDo() {
+    for (var i = 0; i < LESSONS.length; i++) {
+      if (state.lessonsDone.indexOf(LESSONS[i].id) < 0) return LESSONS[i];
+    }
+    return null;
+  }
+
+  /* The lesson the "continue"/default links open: the one last opened, or for
+     a learner who has not opened one yet, the next lesson still to do. */
+  function activeLesson() {
+    var id = state.currentLesson;
+    if (id) {
+      for (var i = 0; i < LESSONS.length; i++) if (LESSONS[i].id === id) return LESSONS[i];
+    }
+    return nextLessonToDo() || LESSONS[0];
+  }
+
   function parseDur(s) { var p = String(s || "0:00").split(":"); return (+p[0] || 0) * 60 + (+p[1] || 0); }
   function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ":" + pad2(sec % 60); }
 
   /* --- Lesson: driven by whichever lesson is open --- */
   function renderLesson() {
-    var id = state.currentLesson || "u2l3";
-    var L = LESSONS.filter(function (x) { return x.id === id; })[0] || LESSONS[2];
+    var L = activeLesson();
     state.currentLesson = L.id;
     var done = state.lessonsDone.indexOf(L.id) >= 0;
     /* A finished lesson stores step 6. Clamp the display to the final step so
@@ -1011,10 +1028,56 @@
   }
 
   /* --- Home --- */
+  /* Hero: invites the next lesson still to do (or continues one already
+     started), and once every available lesson is done it becomes the
+     "all caught up" card that points at mixed practice instead. */
+  function renderHero() {
+    var title = $("#heroTitle"), copy = $("#heroCopy"), tag = $("#heroTag"),
+        btn = $("#heroBtn"), xp = $("#heroXp"), iconUse = $("#heroTagIcon"),
+        art = $(".hero .art svg");
+    if (!title || !btn) return;
+    var L = nextLessonToDo();
+    if (L) {
+      var started = (state.lessonStep[L.id] || 0) > 0;
+      var names = L.vocab.map(function (k) { return WORDS[k].label; });
+      title.textContent = L.title;
+      copy.textContent = plural(names.length, "sign") + " in this lesson: " + names.join(", ") +
+        ". Watch, copy, then finish with a quick check.";
+      /* Short tag on purpose: on small phones a long pill would wrap into the
+         corner where the hand artwork sits. The lesson number is on Learn and
+         in the "Continue learning" card. */
+      tag.textContent = (started ? "Continue" : "Up next") + " · " + L.dur.split(":")[0] + " min";
+      btn.textContent = started ? "Continue lesson" : "Start lesson";
+      btn.setAttribute("href", "#lesson");
+      btn.setAttribute("data-lesson", L.id);
+      if (xp) { xp.textContent = "+60 XP"; xp.hidden = false; }
+      if (iconUse) iconUse.setAttribute("href", "#i-clock");
+      if (art && typeof handSVG === "function" && art.getAttribute("data-s") !== L.shape) {
+        art.setAttribute("data-s", L.shape);
+        art.innerHTML = handSVG(L.shape);
+      }
+    } else {
+      title.textContent = "You're all caught up";
+      copy.textContent = "Every Unit 2 lesson is done. Mixed practice pulls from everything you know, and new units are on the way.";
+      tag.textContent = "Unit 2 complete";
+      btn.textContent = "Practice everything";
+      btn.setAttribute("href", "#practice");
+      btn.removeAttribute("data-lesson");
+      if (xp) { xp.textContent = ""; xp.hidden = true; }
+      if (iconUse) iconUse.setAttribute("href", "#i-check");
+      if (art && typeof handSVG === "function" && art.getAttribute("data-s") !== "HELLO") {
+        art.setAttribute("data-s", "HELLO");
+        art.innerHTML = handSVG("HELLO");
+      }
+    }
+  }
+
   function renderHome() {
     var labels = weekLabels();
     var mins = weekMinutes();
     var now = new Date();
+
+    renderHero();
 
     var dateEl = $("#homeDate");
     if (dateEl) dateEl.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -1587,12 +1650,26 @@
     /* Finishing the last lesson lands on Learn and brings the capstone into view */
     if (h === "learn" && celebrateCapstone) {
       celebrateCapstone = false;
-      setTimeout(function () {
+      var revealCap = function () {
         var cap = $("#capstone");
         if (!cap || cap.hidden) return;
         var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         cap.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
-      }, 80);
+      };
+      setTimeout(function () {
+        var startY = window.scrollY || 0;
+        revealCap();
+        /* If the browser's own scroll restoration reset the page just after the
+           view changed, the smooth scroll gets cancelled without moving. In
+           that case only, ask once more. */
+        setTimeout(function () {
+          var cap = $("#capstone");
+          if (!cap || cap.hidden) return;
+          var b = cap.getBoundingClientRect();
+          var inView = b.top < window.innerHeight && b.bottom > 0;
+          if (!inView && Math.abs((window.scrollY || 0) - startY) < 2) revealCap();
+        }, 450);
+      }, 100);
     }
   }
 
@@ -1777,7 +1854,7 @@
     /* Progress within a lesson */
     var next = $("#nextStep");
     if (next) next.onclick = function () {
-      var id = state.currentLesson || "u2l3";
+      var id = activeLesson().id;
       var cur = clamp(Math.floor(state.lessonStep[id] || 0), 0, 5);
       var step = cur + 1;
       if (step >= 6) {
@@ -1803,7 +1880,7 @@
 
     var back = $("#prevStep");
     if (back) back.onclick = function () {
-      var id = state.currentLesson || "u2l3";
+      var id = activeLesson().id;
       var cur = clamp(Math.floor(state.lessonStep[id] || 0), 0, 5);
       state.lessonStep[id] = Math.max(0, cur - 1);
       save(); renderLesson();
