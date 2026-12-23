@@ -602,22 +602,17 @@
       }).join("");
     }
 
+    /* Every lesson in LESSONS is content-complete, so none of them is gated:
+       the learner can take them in any order and each one tracks its own steps. */
     var lesHost = $("#lessonGrid");
     if (lesHost) {
       lesHost.innerHTML = LESSONS.map(function (L) {
         var done = state.lessonsDone.indexOf(L.id) >= 0;
-        var locked = L.n === 4 && state.lessonsDone.length < 3;
         var inner =
           '<div class="tile-art ' + L.tile + '">' + sig(L.shape) +
-          (locked ? "" : '<span class="play">' + icon("i-play", "width:16px;height:16px;color:#fff") + "</span>") +
+          '<span class="play">' + icon("i-play", "width:16px;height:16px;color:#fff") + "</span>" +
           '<span class="dur">' + L.dur + "</span></div>" +
           "<b>" + L.title + "</b>";
-
-        if (locked) {
-          return '<article class="card thumb" style="opacity:.6"><div class="tile-art ' + L.tile + '">' +
-            sig(L.shape) + '<span class="dur">' + L.dur + "</span></div><b>" + L.title +
-            '</b><div class="meta"><span>Lesson ' + L.n + '</span><span class="pill">Locked</span></div></article>';
-        }
         if (done) {
           inner += '<div class="meta"><span>Lesson ' + L.n + '</span><span class="pill good">Done</span></div>';
         } else {
@@ -627,6 +622,26 @@
           (state.currentLesson === L.id ? ' style="border-color:var(--accent)"' : "") + ">" + inner + "</a>";
       }).join("");
     }
+
+    /* Capstone: a deliberate finish line once every available lesson is done,
+       so the end of the current curriculum does not just read as dead ends. */
+    var cap = $("#capstone");
+    if (cap) {
+      var allDone = allLessonsDone();
+      if (allDone) {
+        var totalSigns = ALPHA.length + WORD_ORDER.length;
+        $("#capNote").textContent = "You've completed all " + LESSONS.length + " lessons, learned " +
+          fmt(learnedCount()) + " of " + totalSigns + " signs and earned " + fmt(state.xp) +
+          " XP. Levels 2–3 and conversation phrases are still being written, so there is nothing else to unlock today. Keep your signs sharp with mixed practice — it pulls from everything you know.";
+        var capReview = $("#capReview");
+        if (capReview) capReview.setAttribute("data-lesson", LESSONS[0].id);
+      }
+      cap.hidden = !allDone || (learnFilter !== "all" && learnFilter !== "vocab");
+    }
+  }
+
+  function allLessonsDone() {
+    return LESSONS.length > 0 && LESSONS.every(function (L) { return state.lessonsDone.indexOf(L.id) >= 0; });
   }
 
   function parseDur(s) { var p = String(s || "0:00").split(":"); return (+p[0] || 0) * 60 + (+p[1] || 0); }
@@ -1544,6 +1559,9 @@
      10. WIRING
      ====================================================================== */
 
+  var learnFilter = "all";      /* which Learn filter tab is active */
+  var celebrateCapstone = false; /* set when the final lesson is finished */
+
   function route() {
     var names = ["home", "learn", "lesson", "practice", "progress", "profile"];
     var h = (location.hash || "#home").slice(1);
@@ -1565,6 +1583,17 @@
     syncChrome();
 
     window.scrollTo(0, 0);
+
+    /* Finishing the last lesson lands on Learn and brings the capstone into view */
+    if (h === "learn" && celebrateCapstone) {
+      celebrateCapstone = false;
+      setTimeout(function () {
+        var cap = $("#capstone");
+        if (!cap || cap.hidden) return;
+        var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        cap.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+      }, 80);
+    }
   }
 
   /* Make any element with role="button" respond to Enter and Space. */
@@ -1578,8 +1607,11 @@
     });
   }
 
-  /* Learn page filters: All shows everything, the others narrow to one group. */
+  /* Learn page filters: All shows everything, the others narrow to one group.
+     The capstone belongs to the course list, and only appears when the whole
+     available curriculum is complete. */
   function applyLearnFilter(filter) {
+    learnFilter = filter;
     $$("#v-learn [data-filter]").forEach(function (b) {
       var on = b.getAttribute("data-filter") === filter;
       b.classList.toggle("on", on);
@@ -1590,6 +1622,8 @@
     });
     var empty = $("#phrasesEmpty");
     if (empty) empty.hidden = filter !== "phrases";
+    var cap = $("#capstone");
+    if (cap) cap.hidden = !allLessonsDone() || (filter !== "all" && filter !== "vocab");
   }
 
   function wire() {
@@ -1754,8 +1788,11 @@
         }
         state.lessonStep[id] = 6;
         save();
-        if (first) toast("Lesson complete! +60 XP");
+        var finishedAll = first && allLessonsDone();
+        if (finishedAll) toast("Unit 2 complete! Every available lesson is done · +60 XP");
+        else if (first) toast("Lesson complete! +60 XP");
         else toast("Lesson review complete");
+        if (finishedAll) celebrateCapstone = true;
         location.hash = "#learn";
         return;
       }
